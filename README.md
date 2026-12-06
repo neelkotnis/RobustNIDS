@@ -18,7 +18,7 @@ false alarms and inference time.
 - **Random splits overstate performance on CIC-IDS2017.** In a stratified random split
   of the corrected release, 44.6% of test attack flows have an exact copy in training;
   grouping identical flows removes this, but splitting by time alone still leaves
-  37.6% ([split summary](reports/splits/cicids2017_improved/summary.md)).
+  37.6% ([split summary](reports/splits/cicids2017_improved/seed42.md)).
 - **Known attack families are easy.** On a leakage-aware time-block split, tree
   ensembles detect essentially every test attack at a 1% false-positive rate, which
   says little about unseen attacks ([results](docs/RESULTS.md)).
@@ -83,13 +83,14 @@ modified, and are not redistributed in this repository. See
    uv run python -m robustnids data audit
    ```
 
-4. **Build evaluation splits.** Writes a manifest for each split regime (random,
-   duplicate-grouped, time-block, day-forward and one leave-one-family-out split per
-   evaluated attack family) to `data/splits/cicids2017_improved/`, and a summary with
-   per-family counts and memorisation risk to `reports/splits/cicids2017_improved/`:
+4. **Build evaluation splits.** For each seed, writes a manifest per split regime
+   (random, duplicate-grouped, time-block, day-forward and one leave-one-family-out split
+   per evaluated attack family) to `data/splits/cicids2017_improved/seed<k>/`, and a
+   summary with per-family counts and memorisation risk to
+   `reports/splits/cicids2017_improved/seed<k>.md`:
 
    ```bash
-   uv run python -m robustnids splits make
+   uv run python -m robustnids splits make --seeds 42 43 44
    ```
 
 5. **Run an experiment.** Each experiment is a TOML file in `configs/experiments/`.
@@ -104,7 +105,9 @@ modified, and are not redistributed in this repository. See
    ```
 
    Commit your changes before running, so each record points at the exact code that
-   produced it.
+   produced it. Each seed in a configuration selects both the split built with that
+   seed and the model's randomness. Long experiments can be continued after an
+   interruption with `--resume`, which reuses only records from the same clean commit.
 
 Tests in `tests/test_real_data.py` re-check the real data and every split's guarantees
 whenever the processed dataset is present, and are skipped elsewhere.
