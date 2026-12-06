@@ -101,7 +101,13 @@ with AI assistance (Anthropic's Claude) under my direction: each change is speci
 reviewed, tested and committed by me in small steps. Architectural decisions and their
 reasoning are recorded in [docs/decisions/](docs/decisions/).
 
-## Datasets and citation
+## Licence and citation
+
+The code is released under the [MIT licence](LICENSE). To cite the software or its
+evaluation splits, use the metadata in [CITATION.cff](CITATION.cff); GitHub shows it
+under "Cite this repository".
+
+## Datasets
 
 - **CIC-IDS2017**: I. Sharafaldin, A. H. Lashkari and A. A. Ghorbani, "Toward Generating
   a New Intrusion Detection Dataset and Intrusion Traffic Characterization," ICISSP, 2018.
