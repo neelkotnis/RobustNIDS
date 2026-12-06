@@ -26,7 +26,8 @@ CLASSIFIER_STEP = "classifier"
 
 
 def _numpy_logreg(seed: int) -> NumpyLogisticRegression:
-    return NumpyLogisticRegression(random_state=seed)
+    # Newton's method is deterministic, so the seed has no effect.
+    return NumpyLogisticRegression()
 
 
 def _logreg(seed: int) -> LogisticRegression:

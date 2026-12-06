@@ -86,7 +86,8 @@ def test_experiment_writes_a_record_per_model_and_a_summary(
     numpy_record = json.loads(
         (tmp_path / "runs" / "numpy_logreg_seed1.json").read_text()
     )
-    assert {"n_epochs", "max_epochs", "final_loss"} <= numpy_record["training"].keys()
+    expected = {"n_iter", "max_iter", "final_loss", "gradient_norm"}
+    assert expected <= numpy_record["training"].keys()
     summary = (tmp_path / "summary.md").read_text()
     assert "(n=" in summary
     assert "numpy_logreg (seed 1)" in summary

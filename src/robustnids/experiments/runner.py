@@ -81,7 +81,7 @@ def training_diagnostics(classifier: object) -> dict[str, float]:
     converged or because it ran out of iterations.
     """
     diagnostics: dict[str, float] = {}
-    for attribute in ("n_epochs_", "n_iter_", "best_holdout_loss_"):
+    for attribute in ("n_epochs_", "n_iter_", "best_holdout_loss_", "gradient_norm_"):
         value = getattr(classifier, attribute, None)
         if value is not None:
             diagnostics[attribute.rstrip("_")] = float(np.max(value))

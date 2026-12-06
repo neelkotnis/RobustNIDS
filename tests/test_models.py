@@ -47,33 +47,65 @@ def test_loss_is_stable_for_extreme_logits() -> None:
     assert np.isfinite(loss) and np.isfinite(grad_w).all()
 
 
-def test_numpy_model_agrees_with_scikit_learn() -> None:
-    X, y = _small_problem(rows=2000)
-    l2 = 1e-3
-    ours = numpy_logreg.NumpyLogisticRegression(
-        learning_rate=0.5, max_epochs=2000, batch_size=len(y), l2=l2, tol=1e-12
-    ).fit(X, y)
-    # scikit-learn minimises sum(loss) + ||w||^2 / (2C); dividing by n gives our
-    # objective when C = 1 / (l2 * n).
+def test_hessian_matches_finite_differences_of_the_gradient() -> None:
+    X, y = _small_problem()
+    rng = np.random.default_rng(2)
+    weights, bias = rng.normal(size=X.shape[1]), -0.2
+    sample_weight = rng.uniform(0.5, 2.0, len(y))
+    targets, l2 = y.astype(float), 0.01
+
+    def gradient(theta: np.ndarray) -> np.ndarray:
+        _, gw, gb = numpy_logreg.loss_and_gradients(
+            theta[:-1], theta[-1], X, targets, sample_weight, l2
+        )
+        return np.append(gw, gb)
+
+    theta = np.append(weights, bias)
+    analytic = numpy_logreg.hessian(weights, bias, X, sample_weight, l2)
+    eps = 1e-6
+    for i in range(len(theta)):
+        step = np.zeros_like(theta)
+        step[i] = eps
+        numeric = (gradient(theta + step) - gradient(theta - step)) / (2 * eps)
+        np.testing.assert_allclose(analytic[:, i], numeric, rtol=1e-5, atol=1e-8)
+
+
+def _collinear_problem(rows: int = 20_000):
+    """Strongly correlated features and 5% positives: hard for gradient descent."""
+    rng = np.random.default_rng(0)
+    latent = rng.normal(size=(rows, 5))
+    X = latent @ rng.normal(size=(5, 20)) + 0.05 * rng.normal(size=(rows, 20))
+    X = (X - X.mean(axis=0)) / X.std(axis=0)
+    logit = 3 * latent[:, 0] - 2 * latent[:, 1] - 4.0
+    y = (rng.random(rows) < numpy_logreg.sigmoid(logit)).astype(int)
+    return X, y
+
+
+def test_numpy_model_with_defaults_reaches_the_scikit_learn_optimum() -> None:
+    """Regression test: a gradient-descent version stalled far from this optimum."""
+    X, y = _collinear_problem()
+    weights = registry.balanced_sample_weight(y.astype(bool))
+    l2 = 1e-6
+
+    ours = numpy_logreg.NumpyLogisticRegression(l2=l2).fit(X, y, sample_weight=weights)
+    # scikit-learn minimises sum(s * loss) + ||w||^2 / (2C); dividing by n gives
+    # our objective when C = 1 / (l2 * n).
     reference = LogisticRegression(C=1 / (l2 * len(y)), tol=1e-10, max_iter=10_000)
-    reference.fit(X, y)
+    reference.fit(X, y, sample_weight=weights)
 
-    np.testing.assert_allclose(ours.coef_, reference.coef_[0], atol=1e-3)
-    assert ours.intercept_ == pytest.approx(reference.intercept_[0], abs=1e-3)
-
-
-def test_numpy_model_loss_decreases_and_is_reproducible() -> None:
-    X, y = _small_problem(rows=1000)
-
-    first = numpy_logreg.NumpyLogisticRegression(batch_size=64, random_state=3).fit(
-        X, y
-    )
-    second = numpy_logreg.NumpyLogisticRegression(batch_size=64, random_state=3).fit(
-        X, y
+    assert ours.n_iter_ < ours.max_iter
+    np.testing.assert_allclose(
+        ours.predict_proba(X)[:, 1], reference.predict_proba(X)[:, 1], atol=1e-4
     )
 
-    assert first.loss_history_[-1] < first.loss_history_[0]
-    np.testing.assert_array_equal(first.coef_, second.coef_)
+
+def test_newton_iterations_never_increase_the_loss() -> None:
+    X, y = _collinear_problem(rows=5_000)
+
+    model = numpy_logreg.NumpyLogisticRegression().fit(X, y)
+
+    assert (np.diff(model.loss_history_) <= 0).all()
+    assert model.gradient_norm_ < model.tol
 
 
 def test_balanced_weights_give_each_class_equal_total_weight() -> None:
