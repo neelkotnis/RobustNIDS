@@ -1,0 +1,70 @@
+"""Experiment configuration files, written in TOML.
+
+Example (``configs/experiments/E01_time_block_baselines.toml``)::
+
+    id = "E01"
+    title = "Baseline detection on the time-block split"
+    research_question = "RQ1"
+    split = "time_block"
+    feature_set = "behavioural"
+    models = ["numpy_logreg", "logreg", "random_forest", "xgboost", "mlp"]
+    seeds = [42]
+    target_fprs = [0.01, 0.001]
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+from robustnids.features.preprocess import FEATURE_SETS
+from robustnids.models.registry import MODELS
+
+
+class ConfigError(ValueError):
+    """Raised for an invalid experiment configuration."""
+
+
+@dataclass(frozen=True)
+class ExperimentConfig:
+    id: str
+    title: str
+    research_question: str
+    split: str
+    feature_set: str
+    models: tuple[str, ...]
+    seeds: tuple[int, ...]
+    target_fprs: tuple[float, ...]
+
+    def __post_init__(self) -> None:
+        unknown_models = sorted(set(self.models) - set(MODELS))
+        if unknown_models:
+            raise ConfigError(f"Unknown models: {unknown_models}")
+        if self.feature_set not in FEATURE_SETS:
+            raise ConfigError(f"Unknown feature set {self.feature_set!r}")
+        if not self.models or not self.seeds or not self.target_fprs:
+            raise ConfigError("models, seeds and target_fprs must not be empty")
+        if not all(0 < fpr < 1 for fpr in self.target_fprs):
+            raise ConfigError("Every target false-positive rate must be in (0, 1)")
+
+
+def load_config(path: Path) -> ExperimentConfig:
+    with path.open("rb") as handle:
+        raw = tomllib.load(handle)
+    expected = {field.name for field in fields(ExperimentConfig)}
+    missing, unknown = expected - raw.keys(), raw.keys() - expected
+    if missing or unknown:
+        raise ConfigError(
+            f"{path}: missing keys {sorted(missing)}, unknown keys {sorted(unknown)}"
+        )
+    return ExperimentConfig(
+        id=str(raw["id"]),
+        title=str(raw["title"]),
+        research_question=str(raw["research_question"]),
+        split=str(raw["split"]),
+        feature_set=str(raw["feature_set"]),
+        models=tuple(raw["models"]),
+        seeds=tuple(int(seed) for seed in raw["seeds"]),
+        target_fprs=tuple(float(fpr) for fpr in raw["target_fprs"]),
+    )
