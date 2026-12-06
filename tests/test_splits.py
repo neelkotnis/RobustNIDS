@@ -13,7 +13,7 @@ from robustnids.data.audit import row_hashes
 
 ROWS_PER_DAY = 600  # spread evenly over 12:00-20:00, i.e. 75 flows per hour
 
-# (day, start hour, label): each campaign lasts one hour, i.e. six 10-minute blocks.
+# (day, start hour, label): each campaign lasts one hour, i.e. twelve 5-minute blocks.
 CAMPAIGNS = [
     ("tuesday", 13, "FTP-Patator"),
     ("wednesday", 14, "DoS Hulk"),

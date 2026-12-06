@@ -38,7 +38,7 @@ from robustnids.data.labels import BENIGN_FAMILY, EVALUATED_FAMILIES
 TRAIN, VALIDATION, TEST, EXCLUDED = "train", "validation", "test", "excluded"
 PARTITIONS: tuple[str, ...] = (TRAIN, VALIDATION, TEST, EXCLUDED)
 DEFAULT_FRACTIONS: tuple[float, float, float] = (0.70, 0.15, 0.15)
-DEFAULT_BLOCK_MINUTES = 10
+DEFAULT_BLOCK_MINUTES = 5  # decision 0005
 DEFAULT_TRAIN_DAYS: tuple[str, ...] = ("monday", "tuesday")
 MANIFEST_KEY = ("day", "id")
 
