@@ -84,10 +84,13 @@ def test_family_recall_counts_each_family_separately() -> None:
 
     result = metrics.family_recall(families, is_attack, flagged)
 
-    assert result == {
-        "dos": {"flows": 2, "detected": 1, "recall": 0.5},
-        "port_scan": {"flows": 1, "detected": 1, "recall": 1.0},
+    assert {k: v for k, v in result["dos"].items() if "recall_" not in k} == {
+        "flows": 2,
+        "detected": 1,
+        "recall": 0.5,
     }
+    assert result["port_scan"]["recall"] == 1.0
+    assert result["port_scan"]["recall_low"] < 1.0 == result["port_scan"]["recall_high"]
 
 
 def test_evaluate_reports_the_unseen_vector_subset_separately() -> None:
@@ -104,3 +107,30 @@ def test_evaluate_reports_the_unseen_vector_subset_separately() -> None:
     # The memorised attack (0.9) is excluded, so the remaining attack is missed.
     assert unseen["operating_points"]["fpr_0.5"]["recall"] == 0.0
     assert result["all"]["operating_points"]["fpr_0.5"]["recall"] == 0.5
+
+
+def test_wilson_interval_matches_a_published_value_and_handles_extremes() -> None:
+    # Hand-computed from the Wilson formula: 81 of 263 gives [0.2553, 0.3662].
+    low, high = metrics.wilson_interval(81, 263)
+    assert (low, high) == (
+        pytest.approx(0.2553, abs=1e-3),
+        pytest.approx(0.3662, abs=1e-3),
+    )
+
+    low, high = metrics.wilson_interval(18, 18)
+    assert 0.8 < low < 1.0 and high == pytest.approx(1.0)
+    assert np.isnan(metrics.wilson_interval(0, 0)[0])
+
+
+def test_by_day_separates_false_alarms_from_detection_per_day() -> None:
+    days = np.array(["wednesday", "wednesday", "thursday", "thursday", "thursday"])
+    is_attack = np.array([False, True, False, False, True])
+    scores = np.array([0.9, 0.9, 0.1, 0.9, 0.2])
+
+    result = metrics.by_day(days, is_attack, scores, {0.01: 0.5})
+
+    assert list(result) == ["wednesday", "thursday"]
+    wednesday = result["wednesday"]["operating_points"]["fpr_0.01"]
+    thursday = result["thursday"]["operating_points"]["fpr_0.01"]
+    assert (wednesday["false_positive_rate"], wednesday["recall"]) == (1.0, 1.0)
+    assert (thursday["false_positive_rate"], thursday["recall"]) == (0.5, 0.0)
