@@ -407,10 +407,10 @@ def write_report(report: AuditReport, ingest_summary: dict, report_dir: Path) ->
     tables_dir = report_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
     for name, table in report.tables.items():
-        table.to_csv(tables_dir / f"{name}.csv")
+        table.to_csv(tables_dir / f"{name}.csv", lineterminator="\n")
     (report_dir / "facts.json").write_text(
-        json.dumps(report.facts, indent=2) + "\n", encoding="utf-8"
+        json.dumps(report.facts, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     (report_dir / "report.md").write_text(
-        render_markdown(report, ingest_summary), encoding="utf-8"
+        render_markdown(report, ingest_summary), encoding="utf-8", newline="\n"
     )

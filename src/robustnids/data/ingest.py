@@ -138,7 +138,7 @@ def ingest(raw_dir: Path, manifest_path: Path, out_dir: Path) -> list[DaySummary
         "days": [asdict(item) for item in summaries],
     }
     (out_dir / SUMMARY_FILENAME).write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     return summaries
 
