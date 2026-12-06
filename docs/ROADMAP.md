@@ -7,7 +7,7 @@ not when code merely exists.
 |-----------|--------|
 | M1 Project foundation | Complete |
 | M2 Data acquisition and quality audit | Complete (explain-back pending) |
-| M3 Preprocessing, feature sets and splits | In progress |
+| M3 Preprocessing, feature sets and splits | In review |
 | M4 Baseline models | Not started |
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Not started |
 | M6 Adversarial robustness (RQ3) | Not started |
@@ -39,14 +39,17 @@ not when code merely exists.
 ## M3 Preprocessing, feature sets and splits
 
 - [x] Binary targets and attack families follow decision 0004.
-- [ ] Regression tests pin the real data's row, label and family counts, and pass on
+- [x] Regression tests pin the real data's row, label and family counts, and pass on
   the real dataset.
-- [ ] Five split generators (random diagnostic, duplicate-grouped, time-block,
+- [x] Five split generators (random diagnostic, duplicate-grouped, time-block,
   day-forward, leave-one-family-out) write saved split manifests.
-- [ ] Tests prove that groups never cross split boundaries, on synthetic and real data.
-- [ ] Class counts are reported for every split, and each split documents what leakage
+- [x] Tests prove that groups never cross split boundaries, on synthetic and real data.
+- [x] Class counts are reported for every split, and each split documents what leakage
   it prevents and what remains.
-- [ ] Preprocessing is fit on training data only, with a test proving it.
+- [x] Preprocessing is fit on training data only, with a test proving it.
+- [x] The time-block size is chosen from partition composition before any model is
+  trained (decision 0005).
+- [ ] Explain-back review of M2 and M3.
 
 ## M4 Baseline models
 
