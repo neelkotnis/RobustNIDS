@@ -1,0 +1,117 @@
+import numpy as np
+import pytest
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+
+from conftest import make_flows
+from robustnids.models import numpy_logreg, registry
+
+
+def _small_problem(seed: int = 0, rows: int = 400, features: int = 5):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(rows, features))
+    true_weights = rng.normal(size=features)
+    y = (rng.random(rows) < numpy_logreg.sigmoid(X @ true_weights - 0.5)).astype(int)
+    return X, y
+
+
+def test_gradients_match_finite_differences() -> None:
+    X, y = _small_problem()
+    rng = np.random.default_rng(1)
+    weights, bias = rng.normal(size=X.shape[1]), 0.3
+    sample_weight = rng.uniform(0.5, 2.0, len(y))
+    args = (X, y.astype(float), sample_weight, 0.01)
+
+    _, grad_w, grad_b = numpy_logreg.loss_and_gradients(weights, bias, *args)
+
+    eps = 1e-6
+    for i in range(len(weights)):
+        step = np.zeros_like(weights)
+        step[i] = eps
+        plus = numpy_logreg.loss_and_gradients(weights + step, bias, *args)[0]
+        minus = numpy_logreg.loss_and_gradients(weights - step, bias, *args)[0]
+        assert grad_w[i] == pytest.approx((plus - minus) / (2 * eps), rel=1e-5)
+    plus = numpy_logreg.loss_and_gradients(weights, bias + eps, *args)[0]
+    minus = numpy_logreg.loss_and_gradients(weights, bias - eps, *args)[0]
+    assert grad_b == pytest.approx((plus - minus) / (2 * eps), rel=1e-5)
+
+
+def test_loss_is_stable_for_extreme_logits() -> None:
+    X = np.array([[1000.0], [-1000.0]])
+    y = np.array([0.0, 1.0])
+
+    loss, grad_w, _ = numpy_logreg.loss_and_gradients(
+        np.array([1.0]), 0.0, X, y, np.ones(2), 0.0
+    )
+
+    assert np.isfinite(loss) and np.isfinite(grad_w).all()
+
+
+def test_numpy_model_agrees_with_scikit_learn() -> None:
+    X, y = _small_problem(rows=2000)
+    l2 = 1e-3
+    ours = numpy_logreg.NumpyLogisticRegression(
+        learning_rate=0.5, max_epochs=2000, batch_size=len(y), l2=l2, tol=1e-12
+    ).fit(X, y)
+    # scikit-learn minimises sum(loss) + ||w||^2 / (2C); dividing by n gives our
+    # objective when C = 1 / (l2 * n).
+    reference = LogisticRegression(C=1 / (l2 * len(y)), tol=1e-10, max_iter=10_000)
+    reference.fit(X, y)
+
+    np.testing.assert_allclose(ours.coef_, reference.coef_[0], atol=1e-3)
+    assert ours.intercept_ == pytest.approx(reference.intercept_[0], abs=1e-3)
+
+
+def test_numpy_model_loss_decreases_and_is_reproducible() -> None:
+    X, y = _small_problem(rows=1000)
+
+    first = numpy_logreg.NumpyLogisticRegression(batch_size=64, random_state=3).fit(
+        X, y
+    )
+    second = numpy_logreg.NumpyLogisticRegression(batch_size=64, random_state=3).fit(
+        X, y
+    )
+
+    assert first.loss_history_[-1] < first.loss_history_[0]
+    np.testing.assert_array_equal(first.coef_, second.coef_)
+
+
+def test_balanced_weights_give_each_class_equal_total_weight() -> None:
+    is_attack = np.array([True] + [False] * 9)
+
+    weights = registry.balanced_sample_weight(is_attack)
+
+    assert weights[is_attack].sum() == pytest.approx(weights[~is_attack].sum())
+    assert weights.mean() == pytest.approx(1.0)
+
+
+def test_balanced_weights_need_both_classes() -> None:
+    with pytest.raises(ValueError, match="both benign and attack"):
+        registry.balanced_sample_weight(np.zeros(5, dtype=bool))
+
+
+def _separable_flows():
+    flows = make_flows(600, seed=2)
+    is_attack = (flows["flow_duration"] > flows["flow_duration"].median()).to_numpy()
+    return flows, is_attack
+
+
+@pytest.mark.parametrize("name", sorted(registry.MODELS))
+def test_every_model_learns_a_simple_pattern_reproducibly(name: str) -> None:
+    flows, is_attack = _separable_flows()
+    train, test = slice(0, 400), slice(400, None)
+
+    def fitted_scores() -> np.ndarray:
+        model = registry.build_model(name, "behavioural", seed=7)
+        registry.fit_model(model, flows.iloc[train], is_attack[train])
+        return model.predict_proba(flows.iloc[test])[:, 1]
+
+    scores = fitted_scores()
+
+    assert roc_auc_score(is_attack[test], scores) > 0.95
+    np.testing.assert_allclose(scores, fitted_scores())
+
+
+def test_unknown_model_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Unknown model"):
+        registry.build_model("svm", "behavioural", seed=0)
