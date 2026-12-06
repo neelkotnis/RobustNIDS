@@ -81,6 +81,20 @@ modified, and are not redistributed in this repository. See
    uv run python -m robustnids splits make
    ```
 
+5. **Run an experiment.** Each experiment is a TOML file in `configs/experiments/`.
+   Running one trains every listed model on the split's training partition, fixes alert
+   thresholds on validation benign traffic at 1% and 0.1% false-positive rates, and
+   scores the test partition once. It writes a run record per model (configuration,
+   git commit, data hash, timings and metrics) and a summary to
+   `reports/experiments/<id>/`:
+
+   ```bash
+   uv run python -m robustnids experiment run configs/experiments/E01_time_block_baselines.toml
+   ```
+
+   Commit your changes before running, so each record points at the exact code that
+   produced it.
+
 Tests in `tests/test_real_data.py` re-check the real data and every split's guarantees
 whenever the processed dataset is present, and are skipped elsewhere.
 

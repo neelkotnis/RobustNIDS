@@ -7,8 +7,8 @@ not when code merely exists.
 |-----------|--------|
 | M1 Project foundation | Complete |
 | M2 Data acquisition and quality audit | Complete (explain-back pending) |
-| M3 Preprocessing, feature sets and splits | In review |
-| M4 Baseline models | Not started |
+| M3 Preprocessing, feature sets and splits | Complete (explain-back pending) |
+| M4 Baseline models | In progress |
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Not started |
 | M6 Adversarial robustness (RQ3) | Not started |
 | M7 Defences (RQ4, RQ5) | Not started |
@@ -53,11 +53,16 @@ not when code merely exists.
 
 ## M4 Baseline models
 
-- Logistic regression, random forest, XGBoost and a PyTorch MLP, plus a NumPy logistic
-  regression that passes a gradient check and agrees with scikit-learn.
-- Thresholds are selected on validation data and frozen before testing.
-- The first experiment reproduces from one command and is logged to MLflow, including
-  latency.
+- [x] Logistic regression (NumPy and scikit-learn), random forest, XGBoost and a
+  PyTorch MLP behind one pipeline interface (decision 0006).
+- [x] The NumPy logistic regression passes a gradient check and agrees with
+  scikit-learn.
+- [x] Thresholds are selected on validation benign flows and frozen before testing,
+  with a test proving test data cannot change them.
+- [x] Every run writes a record with its commit, data hash, settings, timings and
+  metrics.
+- [ ] E01 (all models on the time-block split) runs from one command on the real
+  dataset, and its results are reviewed.
 
 ## M5 Evaluation-protocol experiments
 
