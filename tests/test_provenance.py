@@ -101,3 +101,13 @@ def test_verify_detects_missing_and_unexpected_files(dataset_dir: Path) -> None:
     assert result.missing == ("nested/b.csv",)
     assert result.unexpected == ("derived.parquet",)
     assert result.modified == ()
+
+
+def test_manifest_is_written_with_unix_line_endings(
+    dataset_dir: Path, tmp_path: Path
+) -> None:
+    path = tmp_path / "toy.json"
+
+    provenance.save(_record(dataset_dir), path)
+
+    assert b"\r\n" not in path.read_bytes()

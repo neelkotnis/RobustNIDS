@@ -72,6 +72,18 @@ modified, and are not redistributed in this repository. See
    uv run python -m robustnids data audit
    ```
 
+4. **Build evaluation splits.** Writes a manifest for each split regime (random,
+   duplicate-grouped, time-block, day-forward and one leave-one-family-out split per
+   evaluated attack family) to `data/splits/cicids2017_improved/`, and a summary with
+   per-family counts and memorisation risk to `reports/splits/cicids2017_improved/`:
+
+   ```bash
+   uv run python -m robustnids splits make
+   ```
+
+Tests in `tests/test_real_data.py` re-check the real data and every split's guarantees
+whenever the processed dataset is present, and are skipped elsewhere.
+
 ## Repository layout
 
 ```

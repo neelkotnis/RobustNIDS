@@ -6,8 +6,8 @@ not when code merely exists.
 | Milestone | Status |
 |-----------|--------|
 | M1 Project foundation | Complete |
-| M2 Data acquisition and quality audit | In progress |
-| M3 Preprocessing, feature sets and splits | Not started |
+| M2 Data acquisition and quality audit | Complete (explain-back pending) |
+| M3 Preprocessing, feature sets and splits | In review |
 | M4 Baseline models | Not started |
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Not started |
 | M6 Adversarial robustness (RQ3) | Not started |
@@ -33,15 +33,23 @@ not when code merely exists.
   random splitting, and empirical checks of derived-feature identities.
 - [x] Row counts reconcile from raw to processed data.
 - [x] The findings are summarised in `docs/DATA_AUDIT_FINDINGS.md`.
-- [ ] The findings and the proposed Milestone 3 decisions are reviewed and approved.
+- [x] The proposed Milestone 3 decisions are approved (decision 0004).
+- [ ] Explain-back review of the audit findings (held with the M3 review).
 
 ## M3 Preprocessing, feature sets and splits
 
-- Six split generators write saved split manifests.
-- Tests prove that groups never cross split boundaries.
-- Class counts are reported for every split, and each split documents what leakage it
-  prevents and what remains.
-- Preprocessing is fit on training data only, with a test proving it.
+- [x] Binary targets and attack families follow decision 0004.
+- [x] Regression tests pin the real data's row, label and family counts, and pass on
+  the real dataset.
+- [x] Five split generators (random diagnostic, duplicate-grouped, time-block,
+  day-forward, leave-one-family-out) write saved split manifests.
+- [x] Tests prove that groups never cross split boundaries, on synthetic and real data.
+- [x] Class counts are reported for every split, and each split documents what leakage
+  it prevents and what remains.
+- [x] Preprocessing is fit on training data only, with a test proving it.
+- [x] The time-block size is chosen from partition composition before any model is
+  trained (decision 0005).
+- [ ] Explain-back review of M2 and M3.
 
 ## M4 Baseline models
 

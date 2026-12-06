@@ -9,8 +9,8 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from robustnids import __version__, provenance
-from robustnids.data import audit, ingest
+from robustnids import __version__, provenance, splits
+from robustnids.data import audit, ingest, labels
 from robustnids.data.cicids2017 import DATASET_NAME
 
 logger = logging.getLogger("robustnids")
@@ -23,6 +23,8 @@ DEFAULT_MANIFEST_DIR = Path("data/manifests")
 DEFAULT_RAW_DIR = Path("data/raw") / DATASET_NAME
 DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
 DEFAULT_AUDIT_DIR = Path("reports/data_audit") / DATASET_NAME
+DEFAULT_SPLITS_DIR = Path("data/splits") / DATASET_NAME
+DEFAULT_SPLITS_REPORT = Path("reports/splits") / DATASET_NAME / "summary.md"
 
 
 def _record(args: argparse.Namespace) -> int:
@@ -86,6 +88,30 @@ def _audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _make_splits(args: argparse.Namespace) -> int:
+    summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
+    source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
+        "source_sha256"
+    ]
+    frame = labels.add_targets(ingest.load_processed(args.processed_dir))
+    built, feature_hashes = splits.build_all(frame, args.seed, args.block_minutes)
+
+    entries = []
+    for split in built:
+        seen = splits.seen_in_train(split.partition, feature_hashes)
+        splits.save(split, frame, seen, args.out_dir, source_sha256)
+        counts, stats = splits.summarise(split, frame, seen)
+        entries.append((split, counts, stats))
+        logger.info("Wrote %s", args.out_dir / f"{split.name}.parquet")
+
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(
+        splits.render_summary(entries, source_sha256), encoding="utf-8", newline="\n"
+    )
+    logger.info("Wrote %s", args.report)
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="robustnids")
     parser.add_argument("--version", action="version", version=__version__)
@@ -139,6 +165,18 @@ def _build_parser() -> argparse.ArgumentParser:
     aud.add_argument("--report-dir", type=Path, default=DEFAULT_AUDIT_DIR)
     aud.add_argument("--seed", type=int, default=42)
     aud.set_defaults(handler=_audit)
+
+    split_parser = commands.add_parser("splits", help="build evaluation splits")
+    split_commands = split_parser.add_subparsers(dest="action", required=True)
+    make = split_commands.add_parser(
+        "make", help="build and save every split regime with its summary"
+    )
+    make.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    make.add_argument("--out-dir", type=Path, default=DEFAULT_SPLITS_DIR)
+    make.add_argument("--report", type=Path, default=DEFAULT_SPLITS_REPORT)
+    make.add_argument("--seed", type=int, default=42)
+    make.add_argument("--block-minutes", type=int, default=splits.DEFAULT_BLOCK_MINUTES)
+    make.set_defaults(handler=_make_splits)
 
     return parser
 
