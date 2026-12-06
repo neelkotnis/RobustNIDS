@@ -1,0 +1,85 @@
+# Roadmap
+
+A milestone is complete only after its acceptance criteria are verified and reviewed,
+not when code merely exists.
+
+| Milestone | Status |
+|-----------|--------|
+| M1 Project foundation | In review |
+| M2 Data acquisition and quality audit | Not started |
+| M3 Preprocessing, feature sets and splits | Not started |
+| M4 Baseline models | Not started |
+| M5 Evaluation-protocol experiments (RQ1, RQ2) | Not started |
+| M6 Adversarial robustness (RQ3) | Not started |
+| M7 Defences (RQ4, RQ5) | Not started |
+| M8 UNSW-NB15 replication | Not started |
+| M9 Inference API and dashboard | Not started |
+| M10 Reproducibility and write-up | Not started |
+
+## M1 Project foundation
+
+- [ ] A fresh clone installs with `uv sync` and passes `uv run pytest`.
+- [ ] `ruff check` and `ruff format --check` pass; CI runs both on every push.
+- [ ] Dataset provenance can be recorded and verified from the command line.
+- [ ] Project brief, roadmap, literature list and decision records are committed.
+- [ ] No placeholder modules or unused dependencies.
+
+## M2 Data acquisition and quality audit
+
+- Raw files are downloaded from the official source and their provenance is recorded.
+- One command converts raw CSVs into validated Parquet files.
+- A generated report covers labels per day, missing and infinite values, exact
+  duplicates, duplicates with conflicting labels, connection and time overlap under
+  random splitting, and empirical checks of derived-feature identities.
+- Row counts reconcile from raw to processed data.
+
+## M3 Preprocessing, feature sets and splits
+
+- Six split generators write saved split manifests.
+- Tests prove that groups never cross split boundaries.
+- Class counts are reported for every split, and each split documents what leakage it
+  prevents and what remains.
+- Preprocessing is fit on training data only, with a test proving it.
+
+## M4 Baseline models
+
+- Logistic regression, random forest, XGBoost and a PyTorch MLP, plus a NumPy logistic
+  regression that passes a gradient check and agrees with scikit-learn.
+- Thresholds are selected on validation data and frozen before testing.
+- The first experiment reproduces from one command and is logged to MLflow, including
+  latency.
+
+## M5 Evaluation-protocol experiments
+
+- Split-sensitivity, leave-one-family-out, benign-drift and day-forward results, with
+  block-bootstrap confidence intervals and attack prevalence reported.
+
+## M6 Adversarial robustness
+
+- `docs/THREAT_MODEL.md` is reviewed before any attack code is written.
+- Every adversarial sample passes the constraint validator, checked by property-based
+  tests.
+- Robustness is reported against perturbation budget, per model and per attack family.
+
+## M7 Defences
+
+- Adversarial training, calibration with abstention, and feature hardening.
+- Every defence is evaluated with an adaptive re-attack and on unseen attack families.
+- One combined table reports clean, adversarial, unseen-family and temporal results with
+  training and inference costs.
+
+## M8 UNSW-NB15 replication
+
+- A separate configuration and pipeline instance; RQ1 and RQ2 replicated, plus time
+  dilation if the feature identities hold.
+
+## M9 Inference API and dashboard
+
+- FastAPI service with schema validation, benign/malicious/review-required decisions,
+  model versioning and SQLite prediction logging.
+- Streamlit dashboard that shows only pipeline-generated results.
+
+## M10 Reproducibility and write-up
+
+- A clean-clone rerun reproduces key metrics within their confidence intervals.
+- README, research report, presentation and demonstration video are complete.
