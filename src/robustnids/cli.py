@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
 from robustnids import __version__, provenance
+from robustnids.data import audit, ingest
+from robustnids.data.cicids2017 import DATASET_NAME
 
 logger = logging.getLogger("robustnids")
 
@@ -17,6 +20,9 @@ EXIT_VERIFICATION_FAILED = 1
 EXIT_ERROR = 2
 
 DEFAULT_MANIFEST_DIR = Path("data/manifests")
+DEFAULT_RAW_DIR = Path("data/raw") / DATASET_NAME
+DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
+DEFAULT_AUDIT_DIR = Path("reports/data_audit") / DATASET_NAME
 
 
 def _record(args: argparse.Namespace) -> int:
@@ -55,6 +61,31 @@ def _verify(args: argparse.Namespace) -> int:
     return EXIT_VERIFICATION_FAILED
 
 
+def _ingest(args: argparse.Namespace) -> int:
+    summaries = ingest.ingest(args.raw_dir, args.manifest, args.out_dir)
+    for item in summaries:
+        logger.info(
+            "%s: %d rows, %s to %s, %d outside capture date",
+            item.day,
+            item.rows,
+            item.first_timestamp,
+            item.last_timestamp,
+            item.rows_outside_capture_date,
+        )
+    return EXIT_OK
+
+
+def _audit(args: argparse.Namespace) -> int:
+    summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
+    ingest_summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    frame = ingest.load_processed(args.processed_dir)
+    logger.info("Loaded %d flows", len(frame))
+    report = audit.run_audit(frame, seed=args.seed)
+    audit.write_report(report, ingest_summary, args.report_dir)
+    logger.info("Wrote %s", args.report_dir / "report.md")
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="robustnids")
     parser.add_argument("--version", action="version", version=__version__)
@@ -89,6 +120,25 @@ def _build_parser() -> argparse.ArgumentParser:
     ver.add_argument("dataset_dir", type=Path)
     ver.add_argument("--manifest", type=Path, required=True)
     ver.set_defaults(handler=_verify)
+
+    data = commands.add_parser("data", help="ingest and audit the primary dataset")
+    data_commands = data.add_subparsers(dest="action", required=True)
+
+    ing = data_commands.add_parser(
+        "ingest", help="verify provenance, then convert raw CSVs to Parquet"
+    )
+    ing.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
+    ing.add_argument(
+        "--manifest", type=Path, default=DEFAULT_MANIFEST_DIR / f"{DATASET_NAME}.json"
+    )
+    ing.add_argument("--out-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    ing.set_defaults(handler=_ingest)
+
+    aud = data_commands.add_parser("audit", help="write the data quality report")
+    aud.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    aud.add_argument("--report-dir", type=Path, default=DEFAULT_AUDIT_DIR)
+    aud.add_argument("--seed", type=int, default=42)
+    aud.set_defaults(handler=_audit)
 
     return parser
 
