@@ -1,6 +1,6 @@
 # 0003: Primary version of CIC-IDS2017
 
-**Status:** Proposed
+**Status:** Accepted (6 December 2026)
 
 ## Context
 
@@ -11,25 +11,28 @@ reverse-engineered, corrected and published labelling logic. Lanvin et al. (2023
 report further errors, including duplicated traffic captures.
 
 This project's grouped and temporal splits need flow identifiers (source and
-destination IP, ports, protocol) and timestamps. The UNB "MachineLearningCSV" bundle is
-believed to omit these columns; the "GeneratedLabelledFlows" bundle includes them.
-Both points must be checked against the actual files.
+destination IP, ports, protocol) and timestamps.
 
-## Proposed decision
+## Decision
 
-Use the corrected release of Liu et al. (2022) as the primary dataset, provided that:
+Use the corrected release of Liu et al. (2022), downloaded from the authors' CNS2022
+dataset page (`CICIDS2017_improved.zip`), as the primary dataset. The original UNB
+release is cited as the source of the underlying traffic.
 
-1. it can be downloaded from its official source under terms that permit academic use;
-2. it includes flow identifiers and timestamps.
+Verified on the downloaded file:
 
-Flows labelled "Attempted" follow the dataset authors' recommended treatment, recorded
-in the data audit. The original UNB release is cited, and may be audited for comparison
-if time allows.
+- Size 343,549,013 bytes; SHA-256 recorded in `data/manifests/cicids2017_improved.json`.
+- Five daily CSV files (`monday.csv` to `friday.csv`) with an identical 91-column
+  header, including `Flow ID`, source and destination IP and port, `Protocol`,
+  `Timestamp`, `Label` and `Attempted Category`.
+
+The treatment of flows with an Attempted label is decided in Milestone 3, after the
+data audit has measured how many there are and in which categories.
 
 ## Alternatives
 
-- **Original UNB release (GeneratedLabelledFlows):** maximises comparability with older
-  papers, but builds every result on known labelling errors.
+- **Original UNB release:** maximises comparability with older papers, but builds every
+  result on known labelling errors.
 - **Both versions throughout:** doubles the experimental cost for limited research
   benefit.
 
@@ -37,4 +40,3 @@ if time allows.
 
 Results are less directly comparable with older papers that used the original release,
 but comparable with recent work on corrected data, including the closest prior work.
-The dataset documentation and data audit (Milestone 2) depend on this decision.
