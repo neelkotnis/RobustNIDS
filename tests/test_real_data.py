@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from robustnids import provenance
+from robustnids import provenance, splits
 from robustnids.data import audit, ingest, labels
 from robustnids.data import cicids2017 as schema
 
@@ -98,3 +98,56 @@ def test_only_the_documented_benign_attack_conflicts_remain(flows) -> None:
 
     assert len(mixed) == 14
     assert int(np.isin(hashes, mixed).sum()) == 2_678
+
+
+@pytest.fixture(scope="module")
+def built(flows):
+    return splits.build_all(flows, seed=42)
+
+
+def _split(built, name):
+    return next(split for split in built[0] if split.name == name)
+
+
+def test_flows_are_identified_uniquely_by_day_and_id(flows) -> None:
+    assert not flows[list(splits.MANIFEST_KEY)].duplicated().any()
+
+
+def test_held_out_families_never_reach_training_or_validation(flows, built) -> None:
+    for family in labels.EVALUATED_FAMILIES:
+        split = _split(built, f"loo_{family}")
+        held_out = (flows["family"] == family).to_numpy()
+
+        assert (split.partition[held_out] == splits.TEST).all(), family
+        assert held_out[split.mask(splits.TEST)].any(), family
+
+
+def test_day_forward_never_trains_on_later_days(flows, built) -> None:
+    split = _split(built, "day_forward")
+    later = ~flows["day"].isin(splits.DEFAULT_TRAIN_DAYS).to_numpy()
+
+    assert (split.partition[later] == splits.TEST).all()
+
+
+def test_time_blocks_stay_whole_and_every_evaluated_family_is_tested(
+    flows, built
+) -> None:
+    split = _split(built, "time_block")
+    blocks = splits.time_blocks(flows, splits.DEFAULT_BLOCK_MINUTES)
+
+    assert splits.groups_cross_partitions(split.partition, blocks) == 0
+    tested = set(flows.loc[split.mask(splits.TEST), "family"])
+    assert set(labels.EVALUATED_FAMILIES) <= tested
+
+
+def test_grouping_by_vector_removes_the_random_split_memorisation(flows, built) -> None:
+    hashes = built[1]
+    is_attack = flows["is_attack"].to_numpy()
+
+    def attacks_seen(name: str) -> float:
+        split = _split(built, name)
+        test_attacks = split.mask(splits.TEST) & is_attack
+        return float(splits.seen_in_train(split.partition, hashes)[test_attacks].mean())
+
+    assert attacks_seen("random") > 0.3  # the audit measured 44% at 80/20
+    assert attacks_seen("duplicate_grouped") == 0.0
