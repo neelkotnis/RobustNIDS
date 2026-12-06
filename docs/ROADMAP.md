@@ -55,8 +55,8 @@ not when code merely exists.
 
 - [x] Logistic regression (NumPy and scikit-learn), random forest, XGBoost and a
   PyTorch MLP behind one pipeline interface (decision 0006).
-- [x] The NumPy logistic regression passes a gradient check and agrees with
-  scikit-learn.
+- [x] The NumPy logistic regression passes gradient and Hessian checks and reaches
+  scikit-learn's optimum, including on an ill-conditioned problem (decision 0007).
 - [x] Thresholds are selected on validation benign flows and frozen before testing,
   with a test proving test data cannot change them.
 - [x] Every run writes a record with its commit, data hash, settings, timings and
