@@ -13,6 +13,17 @@ false alarms and inference time.
 > [docs/ROADMAP.md](docs/ROADMAP.md). No experimental results exist yet, and none are
 > reported here until they are produced by the pipeline.
 
+## Findings so far
+
+- **Random splits overstate performance on CIC-IDS2017.** In a stratified random split
+  of the corrected release, 44.6% of test attack flows have an exact copy in training;
+  grouping identical flows removes this, but splitting by time alone still leaves
+  37.6% ([split summary](reports/splits/cicids2017_improved/summary.md)).
+- **Known attack families are easy.** On a leakage-aware time-block split, tree
+  ensembles detect essentially every test attack at a 1% false-positive rate, which
+  says little about unseen attacks ([results](docs/RESULTS.md)).
+- Next: detection of attack families never seen in training, and of later traffic.
+
 ## Research questions
 
 | ID | Question |
