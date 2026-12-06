@@ -19,6 +19,7 @@ from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
 
 from robustnids.features.preprocess import build_preprocessor
+from robustnids.models.mlp import TorchMLPClassifier
 from robustnids.models.numpy_logreg import NumpyLogisticRegression
 
 CLASSIFIER_STEP = "classifier"
@@ -57,12 +58,17 @@ def _xgboost(seed: int) -> XGBClassifier:
     )
 
 
+def _mlp(seed: int) -> TorchMLPClassifier:
+    return TorchMLPClassifier(random_state=seed)
+
+
 # name -> (classifier factory, whether the model needs scaled inputs)
 MODELS: dict[str, tuple[Callable[[int], object], bool]] = {
     "numpy_logreg": (_numpy_logreg, True),
     "logreg": (_logreg, True),
     "random_forest": (_random_forest, False),
     "xgboost": (_xgboost, False),
+    "mlp": (_mlp, True),
 }
 
 

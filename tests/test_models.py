@@ -4,7 +4,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
 from conftest import make_flows
-from robustnids.models import numpy_logreg, registry
+from robustnids.models import mlp, numpy_logreg, registry
 
 
 def _small_problem(seed: int = 0, rows: int = 400, features: int = 5):
@@ -103,6 +103,9 @@ def test_every_model_learns_a_simple_pattern_reproducibly(name: str) -> None:
 
     def fitted_scores() -> np.ndarray:
         model = registry.build_model(name, "behavioural", seed=7)
+        if name == "mlp":
+            # Defaults suit 1.4 million rows; 400 rows need small batches to train.
+            model.set_params(classifier__batch_size=32)
         registry.fit_model(model, flows.iloc[train], is_attack[train])
         return model.predict_proba(flows.iloc[test])[:, 1]
 
@@ -115,3 +118,31 @@ def test_every_model_learns_a_simple_pattern_reproducibly(name: str) -> None:
 def test_unknown_model_is_rejected() -> None:
     with pytest.raises(ValueError, match="Unknown model"):
         registry.build_model("svm", "behavioural", seed=0)
+
+
+def test_mlp_stops_early_and_restores_its_best_weights() -> None:
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(2000, 6)).astype(np.float32)
+    y = rng.integers(0, 2, 2000)  # pure noise: the holdout loss soon stops improving
+
+    model = mlp.TorchMLPClassifier(max_epochs=50, patience=2, random_state=1).fit(X, y)
+
+    assert model.n_epochs_ < 50
+    assert model.best_holdout_loss_ == min(model.holdout_loss_history_)
+
+
+def test_mlp_respects_sample_weights() -> None:
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(1000, 3)).astype(np.float32)
+    y = np.zeros(1000, dtype=int)
+    y[:50] = 1  # 5% attacks
+    weights = registry.balanced_sample_weight(y.astype(bool))
+
+    unweighted = mlp.TorchMLPClassifier(max_epochs=5).fit(X, y)
+    weighted = mlp.TorchMLPClassifier(max_epochs=5).fit(X, y, sample_weight=weights)
+
+    # Balancing lifts the predicted attack probability towards one half.
+    assert (
+        weighted.predict_proba(X)[:, 1].mean()
+        > unweighted.predict_proba(X)[:, 1].mean()
+    )
