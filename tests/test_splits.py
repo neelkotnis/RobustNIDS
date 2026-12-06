@@ -1,53 +1,18 @@
-from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from conftest import make_raw_day
+from conftest import make_capture
 from robustnids import splits
 from robustnids.data import cicids2017 as schema
-from robustnids.data import labels
 from robustnids.data.audit import row_hashes
-
-ROWS_PER_DAY = 600  # spread evenly over 12:00-20:00, i.e. 75 flows per hour
-
-# (day, start hour, label): each campaign lasts one hour, i.e. twelve 5-minute blocks.
-CAMPAIGNS = [
-    ("tuesday", 13, "FTP-Patator"),
-    ("wednesday", 14, "DoS Hulk"),
-    ("thursday", 13, "Infiltration - Portscan"),
-    ("thursday", 15, "Web Attack - XSS"),
-    ("friday", 13, "Portscan"),
-    ("friday", 15, "DDoS"),
-    ("friday", 17, "Botnet"),
-]
-
-
-def _flows() -> pd.DataFrame:
-    """Synthetic five-day capture with one-hour attack campaigns."""
-    days = []
-    for offset, (day, capture_date) in enumerate(schema.DAY_DATES.items()):
-        frame = make_raw_day(day, ROWS_PER_DAY, seed=offset)
-        frame.columns = list(schema.COLUMNS)
-        start = pd.Timestamp(capture_date) + timedelta(hours=12)
-        frame["timestamp"] = start + pd.to_timedelta(
-            np.arange(ROWS_PER_DAY) * 480 / ROWS_PER_DAY, unit="min"
-        )
-        frame["day"] = day
-        days.append(frame)
-    flows = pd.concat(days, ignore_index=True)
-    flows["day"] = pd.Categorical(flows["day"], categories=list(schema.DAY_DATES))
-    hour = flows["timestamp"].dt.hour
-    for day, start_hour, label in CAMPAIGNS:
-        flows.loc[(flows["day"] == day) & (hour == start_hour), "label"] = label
-    return labels.add_targets(flows)
 
 
 @pytest.fixture(scope="module")
 def flows() -> pd.DataFrame:
-    return _flows()
+    return make_capture()
 
 
 def test_allocation_keeps_groups_whole_and_respects_fractions() -> None:
@@ -199,19 +164,24 @@ def test_manifest_round_trip_realigns_to_any_row_order(flows, tmp_path: Path) ->
 
     splits.save(split, flows, seen, tmp_path, source_sha256="abc")
     shuffled = flows.sample(frac=1.0, random_state=3)
-    loaded = splits.load_partition(tmp_path / "time_block.parquet", shuffled)
+    loaded = splits.load(tmp_path, "time_block", shuffled, source_sha256="abc")
 
     expected = pd.Series(split.partition, index=flows.index).loc[shuffled.index]
-    assert np.array_equal(loaded, expected.to_numpy())
+    expected_seen = pd.Series(seen, index=flows.index).loc[shuffled.index]
+    assert np.array_equal(loaded.partition, expected.to_numpy())
+    assert np.array_equal(loaded.seen_in_train, expected_seen.to_numpy())
+    assert loaded.metadata["params"]["block_minutes"] == splits.DEFAULT_BLOCK_MINUTES
 
 
-def test_manifest_from_other_data_is_rejected(flows, tmp_path: Path) -> None:
+def test_split_from_other_data_is_rejected(flows, tmp_path: Path) -> None:
     split = splits.random_split(flows, seed=0)
     seen = np.zeros(len(flows), dtype=bool)
     splits.save(split, flows, seen, tmp_path, source_sha256="abc")
 
     with pytest.raises(ValueError, match="does not match"):
-        splits.load_partition(tmp_path / "random.parquet", flows.iloc[:-5])
+        splits.load(tmp_path, "random", flows.iloc[:-5])
+    with pytest.raises(ValueError, match="different source data"):
+        splits.load(tmp_path, "random", flows, source_sha256="other")
 
 
 def test_summary_counts_every_flow_once(flows) -> None:
