@@ -317,15 +317,40 @@ def save(
     )
 
 
-def load_partition(path: Path, frame: pd.DataFrame) -> np.ndarray:
-    """Partition labels from a saved manifest, aligned to ``frame``'s row order."""
-    manifest = pd.read_parquet(path)
+@dataclass
+class LoadedSplit:
+    name: str
+    partition: np.ndarray
+    seen_in_train: np.ndarray
+    metadata: dict[str, object]
+
+
+def load(
+    directory: Path, name: str, frame: pd.DataFrame, source_sha256: str | None = None
+) -> LoadedSplit:
+    """Load a saved split, aligned to ``frame``'s row order.
+
+    When ``source_sha256`` is given, the split must have been built from that
+    exact source file, so a split can never be applied to different data.
+    """
+    metadata = json.loads((directory / f"{name}.json").read_text(encoding="utf-8"))
+    if source_sha256 is not None and metadata["source_sha256"] != source_sha256:
+        raise ValueError(
+            f"Split {name!r} was built from different source data; "
+            "rebuild it with 'splits make'"
+        )
+    manifest = pd.read_parquet(directory / f"{name}.parquet")
     keys = frame[list(MANIFEST_KEY)].astype({"day": "string"})
     manifest = manifest.astype({"day": "string"})
     aligned = keys.merge(manifest, on=list(MANIFEST_KEY), how="left", validate="1:1")
     if aligned["partition"].isna().any() or len(manifest) != len(frame):
-        raise ValueError(f"{path} does not match the loaded flows")
-    return aligned["partition"].astype(str).to_numpy(dtype=object)
+        raise ValueError(f"Split {name!r} does not match the loaded flows")
+    return LoadedSplit(
+        name=name,
+        partition=aligned["partition"].astype(str).to_numpy(dtype=object),
+        seen_in_train=aligned["seen_in_train"].to_numpy(dtype=bool),
+        metadata=metadata,
+    )
 
 
 REGIME_DESCRIPTIONS: dict[str, str] = {
