@@ -5,8 +5,8 @@ not when code merely exists.
 
 | Milestone | Status |
 |-----------|--------|
-| M1 Project foundation | In review |
-| M2 Data acquisition and quality audit | Not started |
+| M1 Project foundation | Complete |
+| M2 Data acquisition and quality audit | In progress |
 | M3 Preprocessing, feature sets and splits | Not started |
 | M4 Baseline models | Not started |
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Not started |
@@ -18,20 +18,22 @@ not when code merely exists.
 
 ## M1 Project foundation
 
-- [ ] A fresh clone installs with `uv sync` and passes `uv run pytest`.
-- [ ] `ruff check` and `ruff format --check` pass; CI runs both on every push.
-- [ ] Dataset provenance can be recorded and verified from the command line.
-- [ ] Project brief, roadmap, literature list and decision records are committed.
-- [ ] No placeholder modules or unused dependencies.
+- [x] A fresh clone installs with `uv sync` and passes `uv run pytest`.
+- [x] `ruff check` and `ruff format --check` pass; CI runs both on every push.
+- [x] Dataset provenance can be recorded and verified from the command line.
+- [x] Project brief, roadmap, literature list and decision records are committed.
+- [x] No placeholder modules or unused dependencies.
 
 ## M2 Data acquisition and quality audit
 
-- Raw files are downloaded from the official source and their provenance is recorded.
-- One command converts raw CSVs into validated Parquet files.
-- A generated report covers labels per day, missing and infinite values, exact
+- [x] Raw files are downloaded from the official source and their provenance is recorded.
+- [x] One command converts raw CSVs into validated Parquet files.
+- [x] A generated report covers labels per day, missing and infinite values, exact
   duplicates, duplicates with conflicting labels, connection and time overlap under
   random splitting, and empirical checks of derived-feature identities.
-- Row counts reconcile from raw to processed data.
+- [x] Row counts reconcile from raw to processed data.
+- [x] The findings are summarised in `docs/DATA_AUDIT_FINDINGS.md`.
+- [ ] The findings and the proposed Milestone 3 decisions are reviewed and approved.
 
 ## M3 Preprocessing, feature sets and splits
 
