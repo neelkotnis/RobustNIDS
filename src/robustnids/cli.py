@@ -26,7 +26,7 @@ DEFAULT_RAW_DIR = Path("data/raw") / DATASET_NAME
 DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
 DEFAULT_AUDIT_DIR = Path("reports/data_audit") / DATASET_NAME
 DEFAULT_SPLITS_DIR = Path("data/splits") / DATASET_NAME
-DEFAULT_SPLITS_REPORT = Path("reports/splits") / DATASET_NAME / "summary.md"
+DEFAULT_SPLITS_REPORT_DIR = Path("reports/splits") / DATASET_NAME
 DEFAULT_EXPERIMENTS_DIR = Path("reports/experiments")
 
 
@@ -97,21 +97,28 @@ def _make_splits(args: argparse.Namespace) -> int:
         "source_sha256"
     ]
     frame = labels.add_targets(ingest.load_processed(args.processed_dir))
-    built, feature_hashes = splits.build_all(frame, args.seed, args.block_minutes)
-
-    entries = []
-    for split in built:
-        seen = splits.seen_in_train(split.partition, feature_hashes)
-        splits.save(split, frame, seen, args.out_dir, source_sha256)
-        counts, stats = splits.summarise(split, frame, seen)
-        entries.append((split, counts, stats))
-        logger.info("Wrote %s", args.out_dir / f"{split.name}.parquet")
-
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(
-        splits.render_summary(entries, source_sha256), encoding="utf-8", newline="\n"
-    )
-    logger.info("Wrote %s", args.report)
+    feature_hashes = None
+    args.report_dir.mkdir(parents=True, exist_ok=True)
+    for seed in args.seeds:
+        built, feature_hashes = splits.build_all(
+            frame, seed, args.block_minutes, feature_hashes
+        )
+        out_dir = splits.seed_dir(args.out_dir, seed)
+        entries = []
+        for split in built:
+            seen = splits.seen_in_train(split.partition, feature_hashes)
+            splits.save(split, frame, seen, out_dir, source_sha256)
+            counts, stats = splits.summarise(split, frame, seen)
+            entries.append((split, counts, stats))
+        report = args.report_dir / f"seed{seed}.md"
+        report.write_text(
+            splits.render_summary(entries, source_sha256),
+            encoding="utf-8",
+            newline="\n",
+        )
+        logger.info(
+            "Seed %d: wrote %d splits to %s and %s", seed, len(built), out_dir, report
+        )
     return EXIT_OK
 
 
@@ -122,9 +129,15 @@ def _run_experiment(args: argparse.Namespace) -> int:
         "source_sha256"
     ]
     frame = labels.add_targets(ingest.load_processed(args.processed_dir))
-    split = splits.load(args.splits_dir, config.split, frame, source_sha256)
+
+    def load_split(name: str, seed: int) -> splits.LoadedSplit:
+        directory = splits.seed_dir(args.splits_dir, seed)
+        return splits.load(directory, name, frame, source_sha256)
+
     out_dir = args.out_dir / config.id
-    runner.run_experiment(config, frame, split, source_sha256, out_dir)
+    runner.run_experiment(
+        config, frame, load_split, source_sha256, out_dir, args.resume
+    )
     logger.info("Wrote %s", out_dir / "summary.md")
     return EXIT_OK
 
@@ -190,8 +203,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     make.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     make.add_argument("--out-dir", type=Path, default=DEFAULT_SPLITS_DIR)
-    make.add_argument("--report", type=Path, default=DEFAULT_SPLITS_REPORT)
-    make.add_argument("--seed", type=int, default=42)
+    make.add_argument("--report-dir", type=Path, default=DEFAULT_SPLITS_REPORT_DIR)
+    make.add_argument(
+        "--seeds", type=int, nargs="+", default=[42], help="one split per seed"
+    )
     make.add_argument("--block-minutes", type=int, default=splits.DEFAULT_BLOCK_MINUTES)
     make.set_defaults(handler=_make_splits)
 
@@ -202,6 +217,11 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     run.add_argument("--splits-dir", type=Path, default=DEFAULT_SPLITS_DIR)
     run.add_argument("--out-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
+    run.add_argument(
+        "--resume",
+        action="store_true",
+        help="reuse runs already recorded by the same clean commit",
+    )
     run.set_defaults(handler=_run_experiment)
 
     return parser

@@ -21,6 +21,7 @@ import math
 import platform
 import subprocess
 import time
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 
@@ -148,99 +149,217 @@ def run_one(
             frame["family"].to_numpy()[test],
             thresholds,
             split.seen_in_train[test],
+            frame["day"].astype(str).to_numpy()[test],
         ),
     }
+
+
+class ResumeError(RuntimeError):
+    """Raised when existing run records come from different code."""
+
+
+def _existing_record(path: Path, env: dict, resume: bool) -> dict | None:
+    """A previous record to reuse when resuming, if it is safe to do so."""
+    if not resume or not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))
+    previous, current = record["environment"]["git"], env["git"]
+    if previous["commit"] != current["commit"] or previous["dirty"] or current["dirty"]:
+        raise ResumeError(
+            f"{path} was produced by commit {previous['commit']}, not the current "
+            f"clean commit {current['commit']}; delete the experiment's folder and "
+            "run it again from the start"
+        )
+    return record
 
 
 def run_experiment(
     config: ExperimentConfig,
     frame: pd.DataFrame,
-    split: LoadedSplit,
+    load_split: Callable[[str, int], LoadedSplit],
     source_sha256: str,
     out_dir: Path,
+    resume: bool = False,
 ) -> list[dict[str, object]]:
+    """Run every split, seed and model in the configuration.
+
+    ``load_split(name, seed)`` returns the saved split built with that seed.
+    With ``resume``, runs whose record was already written by the same clean
+    commit are reused instead of repeated.
+    """
     env = environment()
     if env["git"]["dirty"]:
         logger.warning(
             "The working tree has uncommitted changes; results will be marked as "
             "not reproducible from a commit"
         )
-    runs_dir = out_dir / "runs"
-    runs_dir.mkdir(parents=True, exist_ok=True)
     records = []
-    for model_name in config.models:
+    total = len(config.splits) * len(config.seeds) * len(config.models)
+    for split_name in config.splits:
+        runs_dir = out_dir / "runs" / split_name
+        runs_dir.mkdir(parents=True, exist_ok=True)
         for seed in config.seeds:
-            logger.info("Running %s (seed %d)", model_name, seed)
-            record = run_one(config, model_name, seed, frame, split)
-            record["source_sha256"] = source_sha256
-            record["environment"] = env
-            record = _json_safe(record)
-            (runs_dir / f"{model_name}_seed{seed}.json").write_text(
-                json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n"
-            )
-            records.append(record)
-            logger.info(
-                "Finished %s in %.0f s", model_name, record["timing"]["fit_seconds"]
-            )
+            split = None
+            for model_name in config.models:
+                path = runs_dir / f"{model_name}_seed{seed}.json"
+                position = f"[{len(records) + 1}/{total}]"
+                label = f"{position} {split_name} {model_name} seed {seed}"
+                record = _existing_record(path, env, resume)
+                if record is not None:
+                    logger.info("%s: reusing existing record", label)
+                    records.append(record)
+                    continue
+                split = split or load_split(split_name, seed)
+                logger.info("%s: running", label)
+                record = run_one(config, model_name, seed, frame, split)
+                record["source_sha256"] = source_sha256
+                record["environment"] = env
+                record = _json_safe(record)
+                path.write_text(
+                    json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n"
+                )
+                records.append(record)
+                logger.info(
+                    "%s: finished in %.0f s", label, record["timing"]["fit_seconds"]
+                )
     (out_dir / "summary.md").write_text(
         render_summary(config, records), encoding="utf-8", newline="\n"
     )
     return records
 
 
-def _value(value: object) -> float:
-    return float("nan") if value is None else float(value)
+def _mean_std(values: list[float]) -> str:
+    present = [v for v in values if v is not None and not math.isnan(v)]
+    if not present:
+        return "n/a"
+    mean = float(np.mean(present))
+    if len(present) == 1:
+        return f"{mean:.3f}"
+    return f"{mean:.3f} ± {float(np.std(present, ddof=1)):.3f}"
+
+
+def _point(record: dict, subset: str, primary: str) -> dict:
+    return record["test"].get(subset, {}).get("operating_points", {}).get(primary, {})
+
+
+def _matrix(records: list[dict], splits: tuple, models: tuple, cell) -> pd.DataFrame:
+    """Rows: splits; columns: models; each cell aggregates the seeds."""
+    table = {}
+    for split_name in splits:
+        table[split_name] = {
+            model: _mean_std(
+                [
+                    cell(r)
+                    for r in records
+                    if r["split"] == split_name and r["model"] == model
+                ]
+            )
+            for model in models
+        }
+    frame = pd.DataFrame.from_dict(table, orient="index")
+    frame.index.name = "split"
+    return frame
 
 
 def render_summary(config: ExperimentConfig, records: list[dict]) -> str:
     primary = f"fpr_{config.target_fprs[0]:g}"
-    rows, family_rows = {}, {}
-    for record in records:
-        key = f"{record['model']} (seed {record['seed']})"
-        test_all = record["test"]["all"]
-        point = test_all["operating_points"][primary]
-        unseen = record["test"].get("unseen_vectors", {})
-        rows[key] = {
-            "pr_auc": _value(test_all["ranking"]["pr_auc"]),
-            "roc_auc": _value(test_all["ranking"]["roc_auc"]),
-            f"recall@{primary}": _value(point["recall"]),
-            f"fp_per_10k@{primary}": _value(point["false_positives_per_10k_benign"]),
-            f"unseen_recall@{primary}": _value(
-                unseen.get("operating_points", {}).get(primary, {}).get("recall")
-            ),
-            "fit_seconds": _value(record["timing"]["fit_seconds"]),
-            "ms_per_10k": _value(record["timing"]["predict_ms_per_10k_flows"]),
-        }
-        family_rows[key] = {
-            f"{family} (n={stats['flows']:,})": _value(stats["recall"])
-            for family, stats in point["families"].items()
-        }
-    git = records[0]["environment"]["git"] if records else {}
+    commits = sorted({r["environment"]["git"]["commit"] for r in records})
+    dirty = any(r["environment"]["git"]["dirty"] for r in records)
+    seeds = ", ".join(str(s) for s in config.seeds)
+
+    def matrix(cell) -> str:
+        return markdown_table(_matrix(records, config.splits, config.models, cell))
+
     lines = [
         f"# {config.id}: {config.title}",
         "",
         "Generated by `robustnids experiment run`. Do not edit by hand.",
         "",
         f"- Research question: {config.research_question}",
-        f"- Split: `{config.split}`; feature set: `{config.feature_set}`",
+        f"- Feature set: `{config.feature_set}`; seeds: {seeds} (each seed selects "
+        "both the split and the model's randomness)",
         f"- Thresholds chosen on validation benign flows at FPR "
         f"{', '.join(f'{f:g}' for f in config.target_fprs)}; primary: {primary}",
-        f"- Commit: `{git.get('commit')}`"
-        + (" (**uncommitted changes present**)" if git.get("dirty") else ""),
+        "- Cells show the mean ± standard deviation across seeds.",
+        f"- Commit: {', '.join(f'`{c}`' for c in commits)}"
+        + (" (**uncommitted changes present**)" if dirty else ""),
         f"- Source SHA-256: `{records[0]['source_sha256'] if records else ''}`",
         "",
-        "## Detection on the test partition",
+        f"## Recall at {primary}",
         "",
-        "`unseen_recall` counts only test flows whose exact feature vector never "
-        "occurs in training.",
+        matrix(lambda r: _point(r, "all", primary).get("recall")),
         "",
-        markdown_table(pd.DataFrame.from_dict(rows, orient="index")),
+        f"## Recall at {primary}, test flows with no exact copy in training",
         "",
-        f"## Recall per attack family at {primary}",
+        matrix(lambda r: _point(r, "unseen_vectors", primary).get("recall")),
         "",
-        "`n` is the number of test flows of each family. Families with very few "
-        "flows give unreliable recall and are not interpreted on their own.",
+        f"## False positives per 10,000 benign test flows at {primary}",
         "",
-        markdown_table(pd.DataFrame.from_dict(family_rows, orient="index")),
+        matrix(
+            lambda r: _point(r, "all", primary).get("false_positives_per_10k_benign")
+        ),
+        "",
+        "## PR-AUC",
+        "",
+        "PR-AUC depends on the share of attacks in each test set, so compare it "
+        "within a split, not across splits.",
+        "",
+        matrix(lambda r: r["test"]["all"]["ranking"]["pr_auc"]),
     ]
+    for split_name in config.splits:
+        lines += _split_details(records, split_name, config.models, primary)
     return "\n".join(lines) + "\n"
+
+
+def _split_details(records, split_name, models, primary) -> list[str]:
+    in_split = [r for r in records if r["split"] == split_name]
+    families: dict[str, list[int]] = {}
+    for record in in_split:
+        for family, stats in _point(record, "all", primary).get("families", {}).items():
+            families.setdefault(family, []).append(stats["flows"])
+    table = {}
+    for model in models:
+        runs = [r for r in in_split if r["model"] == model]
+        table[model] = {
+            f"{family} (n≈{np.mean(counts):,.0f})": _mean_std(
+                [
+                    _point(r, "all", primary)["families"].get(family, {}).get("recall")
+                    for r in runs
+                ]
+            )
+            for family, counts in families.items()
+        }
+    lines = [
+        "",
+        f"## {split_name}: recall per attack family at {primary}",
+        "",
+        "Families with very few test flows give unreliable recall; per-run 95% "
+        "Wilson intervals are in the run records.",
+        "",
+        markdown_table(pd.DataFrame.from_dict(table, orient="index")),
+    ]
+    days = list(in_split[0]["test"].get("by_day", {})) if in_split else []
+    if len(days) > 1:
+        day_table = {}
+        for day in days:
+            day_table[day] = {}
+            for model in models:
+                runs = [r for r in in_split if r["model"] == model]
+                points = [
+                    r["test"]["by_day"][day]["operating_points"][primary] for r in runs
+                ]
+                day_table[day][f"{model} FPR"] = _mean_std(
+                    [p["false_positive_rate"] for p in points]
+                )
+                day_table[day][f"{model} recall"] = _mean_std(
+                    [p["recall"] for p in points]
+                )
+        frame = pd.DataFrame.from_dict(day_table, orient="index")
+        frame.index.name = "day"
+        lines += [
+            "",
+            f"### {split_name}: false-positive rate and recall per test day",
+            "",
+            markdown_table(frame),
+        ]
+    return lines
