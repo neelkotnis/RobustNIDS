@@ -37,4 +37,7 @@ than against summaries of it.
 
 - Figures of 18.3% duplicate feature vectors and 57% cross-split five-tuple overlap,
   attributed in the original project plan to a September 2026 paper. The source has
-  not been located. This project's own data audit will produce its own figures.
+  not been located, so it is not cited. This project's data audit independently
+  measures 18.3% repeated rows and 57.1% Flow ID overlap under a stratified random
+  split on the corrected release; the report cites the audit
+  (`reports/data_audit/cicids2017_improved/`) for these figures.

@@ -42,23 +42,35 @@ uv sync
 uv run python -m pytest
 ```
 
-## Recording dataset provenance
+## Data pipeline
 
-Raw datasets are never modified. Immediately after downloading a dataset into
-`data/raw/<dataset>/`, record the size and SHA-256 hash of every file:
+The primary dataset is the corrected CIC-IDS2017 release of Liu et al. (2022); see
+[decision 0003](docs/decisions/0003-primary-dataset.md). Raw downloads are never
+modified, and are not redistributed in this repository. See
+[data/README.md](data/README.md) for download instructions.
 
-```bash
-uv run python -m robustnids provenance record data/raw/cicids2017 --dataset cicids2017 --source-url <official-download-url>
-```
+1. **Record provenance** immediately after downloading. This hashes every raw file and
+   writes a manifest that is committed to the repository:
 
-This writes `data/manifests/cicids2017.json`, which is committed to the repository.
-Later pipeline stages check the raw files against it:
+   ```bash
+   uv run python -m robustnids provenance record data/raw/cicids2017_improved --dataset cicids2017_improved --source-url <official-download-url>
+   ```
 
-```bash
-uv run python -m robustnids provenance verify data/raw/cicids2017 --manifest data/manifests/cicids2017.json
-```
+2. **Ingest.** Verifies the raw files against the manifest, checks every daily file
+   against the expected 91-column schema, and writes one typed Parquet file per capture
+   day to `data/processed/cicids2017_improved/`:
 
-Datasets are not redistributed in this repository. See [data/README.md](data/README.md).
+   ```bash
+   uv run python -m robustnids data ingest
+   ```
+
+3. **Audit.** Writes the data quality report (labels, missing and infinite values,
+   duplicates, derived-feature identities, and overlap under a random split) to
+   `reports/data_audit/cicids2017_improved/`:
+
+   ```bash
+   uv run python -m robustnids data audit
+   ```
 
 ## Repository layout
 
@@ -67,6 +79,7 @@ src/robustnids/   Python package (pipeline code)
 tests/            Automated tests, using small synthetic fixtures only
 docs/             Research brief, roadmap, literature and decision records
 data/             Local datasets (ignored by Git) and committed provenance manifests
+reports/          Generated reports, such as the data quality audit
 ```
 
 ## How this project is built
@@ -80,8 +93,8 @@ reasoning are recorded in [docs/decisions/](docs/decisions/).
 
 - **CIC-IDS2017**: I. Sharafaldin, A. H. Lashkari and A. A. Ghorbani, "Toward Generating
   a New Intrusion Detection Dataset and Intrusion Traffic Characterization," ICISSP, 2018.
+- **Corrected CIC-IDS2017** (primary dataset): L. Liu, G. Engelen, T. Lynar, D. Essam and
+  W. Joosen, "Error Prevalence in NIDS Datasets: A Case Study on CIC-IDS-2017 and
+  CSE-CIC-IDS-2018," IEEE CNS, 2022.
 - **UNSW-NB15**: N. Moustafa and J. Slay, "UNSW-NB15: A Comprehensive Data Set for Network
   Intrusion Detection Systems," MilCIS, 2015.
-
-The version of CIC-IDS2017 used as the primary dataset is still to be confirmed; see
-[docs/decisions/0003-primary-dataset.md](docs/decisions/0003-primary-dataset.md).
