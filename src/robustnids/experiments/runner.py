@@ -24,13 +24,14 @@ import time
 from importlib.metadata import version
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from robustnids.data.audit import markdown_table
 from robustnids.evaluation import metrics
 from robustnids.experiments.config import ExperimentConfig
 from robustnids.features.preprocess import feature_columns
-from robustnids.models.registry import build_model, fit_model
+from robustnids.models.registry import CLASSIFIER_STEP, build_model, fit_model
 from robustnids.splits import TEST, TRAIN, VALIDATION, LoadedSplit
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,30 @@ def _json_safe(value: object) -> object:
     return value
 
 
+def training_diagnostics(classifier: object) -> dict[str, float]:
+    """Convergence information exposed by the fitted classifier, if any.
+
+    Lets a reader check whether an iterative model stopped because it
+    converged or because it ran out of iterations.
+    """
+    diagnostics: dict[str, float] = {}
+    for attribute in ("n_epochs_", "n_iter_", "best_holdout_loss_"):
+        value = getattr(classifier, attribute, None)
+        if value is not None:
+            diagnostics[attribute.rstrip("_")] = float(np.max(value))
+    for attribute in ("loss_history_", "holdout_loss_history_"):
+        history = getattr(classifier, attribute, None)
+        if history:
+            diagnostics[f"final_{attribute.removesuffix('_history_')}"] = float(
+                history[-1]
+            )
+    if hasattr(classifier, "max_iter"):
+        diagnostics["max_iter"] = float(classifier.max_iter)
+    if hasattr(classifier, "max_epochs"):
+        diagnostics["max_epochs"] = float(classifier.max_epochs)
+    return diagnostics
+
+
 def run_one(
     config: ExperimentConfig,
     model_name: str,
@@ -111,6 +136,7 @@ def run_one(
             "test": int(test.sum()),
         },
         "thresholds": {f"fpr_{fpr:g}": value for fpr, value in thresholds.items()},
+        "training": training_diagnostics(model.named_steps[CLASSIFIER_STEP]),
         "timing": {
             "fit_seconds": fit_seconds,
             "predict_ms_per_10k_flows": predict_seconds / test.sum() * 1e7,
@@ -186,7 +212,7 @@ def render_summary(config: ExperimentConfig, records: list[dict]) -> str:
             "ms_per_10k": _value(record["timing"]["predict_ms_per_10k_flows"]),
         }
         family_rows[key] = {
-            family: _value(stats["recall"])
+            f"{family} (n={stats['flows']:,})": _value(stats["recall"])
             for family, stats in point["families"].items()
         }
     git = records[0]["environment"]["git"] if records else {}
@@ -211,6 +237,9 @@ def render_summary(config: ExperimentConfig, records: list[dict]) -> str:
         markdown_table(pd.DataFrame.from_dict(rows, orient="index")),
         "",
         f"## Recall per attack family at {primary}",
+        "",
+        "`n` is the number of test flows of each family. Families with very few "
+        "flows give unreliable recall and are not interpreted on their own.",
         "",
         markdown_table(pd.DataFrame.from_dict(family_rows, orient="index")),
     ]
