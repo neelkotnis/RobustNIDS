@@ -7,12 +7,12 @@ reports/data_audit/cicids2017_improved/; a failure means a code change altered
 the data the experiments are built on.
 """
 
-import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from conftest import read_json
 from robustnids import provenance, splits
 from robustnids.data import audit, ingest, labels
 from robustnids.data import cicids2017 as schema
@@ -55,7 +55,7 @@ def flows():
 
 
 def test_processed_data_comes_from_the_committed_source_file() -> None:
-    summary = json.loads((PROCESSED_DIR / ingest.SUMMARY_FILENAME).read_text())
+    summary = read_json(PROCESSED_DIR / ingest.SUMMARY_FILENAME)
     manifest = provenance.load(MANIFEST)
 
     assert summary["source_sha256"] == manifest.files[0].sha256

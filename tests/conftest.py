@@ -8,6 +8,7 @@ traffic and are never used outside the test suite.
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from datetime import timedelta
 from pathlib import Path
@@ -17,6 +18,11 @@ import pandas as pd
 
 from robustnids.data import cicids2017 as schema
 from robustnids.data import labels
+
+
+def read_json(path: Path) -> dict:
+    """Read a JSON file as UTF-8 on every platform."""
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def make_raw_day(day: str, rows: int, seed: int = 0) -> pd.DataFrame:
