@@ -1,7 +1,8 @@
 # Threat model for constrained evasion (Milestone 6, RQ3)
 
-**Status:** Accepted (7 December 2026), with the decisions in section 11. Assumptions
-A1–A11 are checked on the real data before any attack code is written.
+**Status:** Accepted (7 December 2026), with the decisions in section 11. Sections 5,
+6 and 9 were revised the same day after the exporter's behaviour was measured on the
+real data.
 
 RQ3 asks whether constrained, physically interpretable changes to flow features let
 malicious flows evade detection. This document fixes what the attacker wants, what they
@@ -74,57 +75,75 @@ A perturbed flow is described by recomputing every affected feature exactly from
 recorded features and `(k, p)`. No feature is approximated. If an exact value cannot be
 computed for a flow, that perturbation is not allowed for that flow (section 6).
 
-Notation: `n_f`, `n_b` forward and backward packets; `a` forward packets carrying
-payload (`fwd_act_data_pkts`); `B_f`, `B_b` forward and backward payload bytes.
+Notation: `n_f`, `n_b` forward and backward packets; `B_f`, `B_b` forward and backward
+payload bytes; `Q_f` the sum of squared forward payload sizes, recovered from the mean
+and the sample standard deviation (A2); `d` the number of forward packets that carry
+payload (section 6 says when it is known).
 
 **Time dilation by `k`:**
 
 | Features | New value |
 |---|---|
-| `flow_duration`, `total_tcp_flow_time`, all `*_iat_*` (mean, std, max, min, total) | × `k` |
-| `active_*`, `idle_*` | × `k` |
+| `flow_duration`, `total_tcp_flow_time` (A12), all `*_iat_*` (mean, std, max, min, total) | × `k` |
 | `flow_bytes_per_s`, `flow_packets_per_s`, `fwd_packets_per_s`, `bwd_packets_per_s`, `*_bulk_rate_avg` | ÷ `k` |
+| `active_*`, `idle_*` | stay 0 (dilation is allowed only for flows without idle periods, whose active features are 0) |
 | Everything else | unchanged |
 
-**Padding by `p`** (only if `a ≥ 1`):
+**Padding by `p`:**
 
 | Features | New value |
 |---|---|
-| `total_length_of_fwd_packet`, `subflow_fwd_bytes` (if A6 holds) | `+ a·p` |
+| `total_length_of_fwd_packet` | `B_f + d·p` |
 | `fwd_packet_length_max` | `+ p` |
-| `fwd_packet_length_min` | `+ p` if `a = n_f`, otherwise unchanged (0) |
-| `fwd_packet_length_mean`, `fwd_segment_size_avg` | `(B_f + a·p) / n_f` |
-| `fwd_packet_length_std` | from the sum and sum of squares, both of which update exactly because the padded packets are exactly the non-zero ones (A2, A4) |
-| `packet_length_*` (both directions), `average_packet_size` | recomputed from the forward and backward sums |
-| `flow_bytes_per_s` | `(B_f + a·p + B_b) / duration` |
+| `fwd_packet_length_min` | `+ p` if `d = n_f`, otherwise unchanged (0, A4) |
+| `fwd_packet_length_mean`, `fwd_segment_size_avg` | `(B_f + d·p) / n_f` |
+| `fwd_packet_length_std` | sample std from `B_f + d·p` and `Q_f + 2p·B_f + d·p²`, because the padded packets are exactly the non-empty ones |
+| `packet_length_*` (both directions), `average_packet_size` | recomputed from the pooled forward and backward sums (A5) |
+| `flow_bytes_per_s` | `(B_f + d·p + B_b) / duration` |
 | `fwd_bytes_per_bulk_avg` | `+ p × fwd_packet_per_bulk_avg` (A11) |
 | `fwd_bulk_rate_avg` | × new bulk bytes ÷ old bulk bytes (bulk durations do not change) |
-| Counts, flags, header lengths, window sizes, `fwd_seg_size_min`, all backward features, all timing features | unchanged |
+| Counts (including `fwd_act_data_pkts`), flags, header lengths, window sizes, `fwd_seg_size_min`, all backward features, all timing features | unchanged |
 
 Under both perturbations, padding is applied first and dilation second; the two
 commute, because padding changes no timing and dilation changes no sizes.
 
 ## 6. Eligibility: when each perturbation is allowed
 
-Flow-level features depend on timing thresholds inside the extractor: a gap above the
-activity timeout starts an idle period, gaps within a bulk must stay below a bulk
-threshold, and a flow longer than the flow timeout is split. Dilation could push a gap
-across a threshold, changing features in ways the recorded statistics cannot predict.
-So:
+The rules below follow from the measured behaviour of the exporter (section 9). Each
+keeps every recomputed feature exact.
 
-- **Dilation by `k`** is allowed only if the flow has at least two packets,
-  `k × flow_iat_max` stays below the smallest timing threshold the extractor uses (A7),
-  and `k × flow_duration` stays below the flow timeout (A8). Gaps that were already
-  above a threshold stay above it, so only gaps below it can cross; bounding the
-  largest gap is sufficient.
-- **Padding by `p`** is allowed only if the flow has at least one forward data packet
-  and `fwd_packet_length_max + p` stays within one TCP segment (1,460 payload bytes on
-  Ethernet, or the largest forward payload observed in the training data if that is
-  larger, A10).
+**Both perturbations** are refused for flows whose subflow features are not 0 (2.6% of
+flows). For those, the exporter divides the totals by a count that cannot be recovered
+from the recorded features, and its trigger is not understood (A6).
 
-Results always report, per family, the share of flows each perturbation can touch at
-all. A family the threat model cannot perturb (for example, single-packet port-scan
-probes, which have no payload and no gaps) is reported as out of reach, not as robust.
+**Padding by `p`** is allowed only if the number `d` of forward packets carrying
+payload is known exactly. The exporter's `fwd_act_data_pkts` does not count the flow's
+first packet (A3), so `d` is either that count or one more. It is known when:
+
+- every forward packet carries payload (`fwd_packet_length_min > 0`): `d = n_f`;
+- there is forward payload but the count is 0: the first packet is the only one,
+  `d = 1`;
+- some forward packet is empty and the count is `n_f − 1`: `d = n_f − 1`.
+
+In addition, `B_f > 0` and `fwd_packet_length_max + p ≤ 1,460` bytes, the largest TCP
+payload in one Ethernet frame. Flows whose captured packets already exceed it (merged
+segments, A10) cannot be padded.
+
+**Dilation by `k`** is allowed only if the flow has at least two packets, no idle
+period, a `total_tcp_flow_time` equal to its duration if it is TCP (A12), and after
+dilation:
+
+- its largest gap is at most 5 s, the activity timeout (A7), so no idle period appears;
+- its smallest gap is at most 1 s, so it does not enter the regime in which every gap
+  exceeds 1 s, which is strongly associated with non-zero subflow features (A6);
+- if it has bulks, its largest gap is at most 1 s, the bulk threshold (A7), so no bulk
+  breaks; dilation only lengthens gaps, so it never creates a bulk;
+- its duration is below 120 s, the flow timeout (A8), so it is not split.
+
+Gaps that already exceed a threshold stay above it, so bounding the largest gap is
+sufficient. Results always report, per family, the share of flows each perturbation can
+touch at all. A family the threat model cannot perturb is reported as out of reach, not
+as robust.
 
 ## 7. Budgets and attack procedure
 
@@ -162,31 +181,35 @@ Milestone 5.
 
 - **Constraint validator.** One function checks that a feature vector is internally
   consistent: every identity in the data audit (rates, means, variance) and every
-  identity in A1–A6 holds. Every perturbed flow must pass it before it is scored.
+  relationship confirmed below (A2, A4, A5, segment sizes, A11) holds. Every perturbed
+  flow must pass it before it is scored.
 - **Property-based tests** (Hypothesis) on synthetic flows: `k = 1, p = 0` changes
   nothing; dilation and padding commute; durations and byte totals never decrease;
   counts, flags and backward sizes never change; every output passes the validator.
 - **Real-data test:** for every test flow, recomputing the features at `k = 1, p = 0`
   from their components reproduces the recorded features.
 
-### Assumptions to check on the data before any attack code
+### Assumptions about the exporter, as measured
 
-Each is checked by a generated report on the real data; any that fails changes this
-document before code is written.
+Measured on all 2,099,976 flows by `robustnids adversarial check-assumptions`; the
+report is in `reports/adversarial/assumptions/`. The source code of the fixed exporter
+was consulted, but where it disagreed with the data (the counting of data packets and
+active periods), the data decided.
 
-| ID | Assumption | Check |
+| ID | Assumption | Result |
 |---|---|---|
-| A1 | Packet length features count payload bytes, not whole packets | Zero-payload flows (all-SYN probes) have zero length features |
-| A2 | Standard deviations are sample (`n − 1`) statistics | Two-packet flows: std equals the absolute difference ÷ √2 |
-| A3 | `fwd_act_data_pkts` counts forward packets with payload | It never exceeds `n_f`, and is 0 exactly when `B_f = 0` |
-| A4 | `fwd_packet_length_min` is 0 when some forward packet has no payload | It is 0 whenever `a < n_f` |
-| A5 | The combined `packet_length_*` features cover both directions | Max equals the larger of the two directional maxima; mean and variance match the pooled sums |
-| A6 | Subflow and segment-size features follow from the totals | Subflow totals equal the direction's totals, and segment-size averages equal the mean packet lengths |
-| A7 | The extractor's timing thresholds (activity timeout and bulk gap) | Taken from the extractor's source; the activity timeout is cross-checked as the smallest non-zero `idle_min` in the data |
-| A8 | The flow timeout | No flow lasts longer than it |
-| A9 | Forward packets are the attacker's for every evaluated family | The forward source address is the attacker's in the labelled flows |
-| A10 | Forward payloads fit in one segment | The largest forward payload per family |
-| A11 | Bulks contain only packets with payload | Average bytes per bulk is at least average packets per bulk wherever bulks exist |
+| A1 | Packet lengths count payload bytes | Holds: 99.5% of TCP flows have a zero-length forward packet; the smallest positive length is 1 byte |
+| A2 | Standard deviations are sample (`n − 1`) statistics | Holds on every two-packet flow |
+| A3 | `fwd_act_data_pkts` counts forward packets with payload | **Fails**: it leaves out the flow's first packet (99.98% of flows whose every forward packet has payload). Padding uses the rule in section 6 instead |
+| A4 | `fwd_packet_length_min` is 0 when some forward packet is empty | Holds once A3's correction is applied |
+| A5 | The combined `packet_length_*` features pool both directions | Holds on every flow |
+| A6 | Subflow features follow from the totals; segment-size averages equal the mean lengths | Segment sizes hold. **Subflows fail**: 97.4% of flows report 0, and the rest report one packet per subflow. Not explained by the flow's gaps; those flows are excluded (section 6) |
+| A7 | Timing thresholds | Activity timeout 5 s (the smallest idle period and the largest gap without one are both 5.0 s). Bulk gap 1 s, as in the source; consistent with the data (no flow with bulks has every gap above 1 s) |
+| A8 | Flow timeout | 120 s (the longest flow) |
+| A9 | Forward packets are the attacker's | Holds for every evaluated family: the external attacker's address for brute force, DoS, DDoS, web attacks and most port scans; the compromised host for the rest; the infected hosts for botnet |
+| A10 | Forward payloads fit in one segment | Holds except botnet, where 7.1% of flows contain merged segments up to 23,360 bytes |
+| A11 | Bulks contain only packets with payload | Holds on every flow with bulks |
+| A12 | `total_tcp_flow_time` is a span inside the flow | Holds for 93.5% of TCP flows, where it equals `flow_duration`, and it is 0 for every other protocol. In the remaining 6.5% it exceeds the flow's duration, so it spans more than the flow (probably the whole TCP connection); dilation is refused there (section 6) |
 
 ## 10. Out of scope and limitations
 
