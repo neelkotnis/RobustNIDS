@@ -74,13 +74,15 @@ def _col(frame: pd.DataFrame, column: str) -> np.ndarray:
     return frame[column].to_numpy(dtype=float)
 
 
-def forward_data_packets(frame: pd.DataFrame) -> np.ndarray:
+def forward_data_packets(frame: pd.DataFrame, use_a13: bool = True) -> np.ndarray:
     """Forward packets carrying payload, or NaN where that number is unknown.
 
     The exporter's ``fwd_act_data_pkts`` leaves out the flow's first packet (A3),
     so the true number is either that count or one more. It is known when every
     forward packet has payload, when the first packet is the only one with
-    payload, or when the count already covers all but one empty packet.
+    payload, when the count already covers all but one empty packet, or, by
+    assumption A13, in a TCP flow with a SYN: its first forward packet is the
+    SYN, which carries no payload, so the count is exact.
     """
     n_f = _col(frame, "total_fwd_packet")
     counted = _col(frame, "fwd_act_data_pkts")
@@ -88,9 +90,14 @@ def forward_data_packets(frame: pd.DataFrame) -> np.ndarray:
     all_data = (n_f > 0) & (_col(frame, "fwd_packet_length_min") > 0)
     only_first = has_bytes & (counted == 0)
     all_but_one = has_bytes & ~all_data & (counted == n_f - 1)
+    opened_by_syn = (
+        (frame["protocol"].to_numpy() == TCP)
+        & (_col(frame, "syn_flag_count") > 0)
+        & use_a13
+    )
     return np.select(
-        [all_data, only_first, all_but_one, ~has_bytes],
-        [n_f, np.ones_like(n_f), n_f - 1, np.zeros_like(n_f)],
+        [all_data, only_first, all_but_one, ~has_bytes, opened_by_syn],
+        [n_f, np.ones_like(n_f), n_f - 1, np.zeros_like(n_f), counted],
         default=np.nan,
     )
 
@@ -275,6 +282,21 @@ def apply(
     return result, mask
 
 
+def a13_contradicted(frame: pd.DataFrame) -> np.ndarray:
+    """TCP flows with a SYN whose sizes rule out an empty first forward packet.
+
+    If the first forward packet is an empty SYN (A13), no such flow can carry
+    payload in every forward packet, nor payload in its first packet only.
+    """
+    n_f = _col(frame, "total_fwd_packet")
+    syn = (frame["protocol"].to_numpy() == TCP) & (_col(frame, "syn_flag_count") > 0)
+    every_packet = (n_f > 0) & (_col(frame, "fwd_packet_length_min") > 0)
+    first_only = (_col(frame, "total_length_of_fwd_packet") > 0) & (
+        _col(frame, "fwd_act_data_pkts") == 0
+    )
+    return syn & (every_packet | first_only)
+
+
 def reach(frame: pd.DataFrame) -> pd.DataFrame:
     """Share of flows each perturbation may touch, per attack family.
 
@@ -282,13 +304,13 @@ def reach(frame: pd.DataFrame) -> pd.DataFrame:
     result, so that a family the attacker cannot perturb is never read as robust.
     """
     data_packets = forward_data_packets(frame)
-    tcp = frame["protocol"].to_numpy() == TCP
+    a13_only = np.isnan(forward_data_packets(frame, use_a13=False)) & ~np.isnan(
+        data_packets
+    )
     columns = {
         "padding_count_known": ~np.isnan(data_packets) & (data_packets > 0),
         "padding_count_ambiguous": np.isnan(data_packets),
-        "ambiguous_tcp_with_syn": np.isnan(data_packets)
-        & tcp
-        & (_col(frame, "syn_flag_count") > 0),
+        "known_only_by_a13": a13_only,
         "padding_8_bytes": padding_allowed(frame, 8),
         "padding_256_bytes": padding_allowed(frame, 256),
         "dilation_1_25": dilation_allowed(frame, 1.25),
@@ -298,6 +320,7 @@ def reach(frame: pd.DataFrame) -> pd.DataFrame:
         | dilation_allowed(frame, 2.0),
     }
     shares = pd.DataFrame(columns, index=frame.index)
+    shares["a13_contradicted"] = a13_contradicted(frame)
     attacks = frame["is_attack"].to_numpy()
     families = frame["family"].astype("string").where(attacks, "benign")
     table = shares.groupby(families.to_numpy()).mean()

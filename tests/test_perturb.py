@@ -61,6 +61,14 @@ def paddable_packet_lists(draw):
     return result
 
 
+@st.composite
+def syn_opened_packet_lists(draw):
+    """Packets whose first forward packet is an empty SYN; later ones arbitrary."""
+    packets = draw(packet_lists())
+    time, direction, _ = packets[0]
+    return [(time, direction, 0), *packets[1:]]
+
+
 def _frame(packets) -> pd.DataFrame:
     return flows_frame([flow_from_packets(packets, count_first_data_packet=False)])
 
@@ -97,6 +105,20 @@ def test_padding_equals_the_exporter_on_padded_packets(packets, padding) -> None
     assume(applied[0])
     _assert_same_features(perturbed, _frame(_perturb_packets(packets, padding=padding)))
     assert satisfies_constraints(perturbed).all()
+
+
+@settings(max_examples=300, deadline=None)
+@given(packets=syn_opened_packet_lists(), padding=st.integers(1, 200))
+def test_padding_under_a13_equals_the_exporter_on_padded_packets(
+    packets, padding
+) -> None:
+    frame = _frame(packets)
+    frame["syn_flag_count"] = 1.0
+    perturbed, applied = perturb.apply(frame, Perturbation(padding=padding))
+    assume(applied[0])  # refused only when no forward packet carries payload
+    expected = _frame(_perturb_packets(packets, padding=padding))
+    expected["syn_flag_count"] = 1.0
+    _assert_same_features(perturbed, expected)
 
 
 @settings(max_examples=300, deadline=None)
@@ -206,6 +228,28 @@ def test_padding_is_refused_without_payload_or_room_in_the_segment() -> None:
     assert perturb.padding_allowed(frame, 1460 - 499).tolist() == [False, False]
 
 
+def test_a13_resolves_the_count_for_tcp_flows_opened_by_a_syn() -> None:
+    frame = _frame(WEB_REQUEST)
+    frame["syn_flag_count"] = 2.0  # SYN and SYN-ACK
+    assert perturb.forward_data_packets(frame).tolist() == [1.0]
+    assert np.isnan(perturb.forward_data_packets(frame, use_a13=False)).all()
+    assert perturb.padding_allowed(frame, 8).all()
+    assert not perturb.a13_contradicted(frame).any()
+
+
+def test_a13_contradictions_are_flows_whose_first_packet_had_payload() -> None:
+    flows = [
+        [(0.0, "f", 40), (0.1, "f", 60)],  # payload in every forward packet
+        [(0.0, "f", 40), (0.1, "b", 0), (0.2, "f", 0)],  # in the first one only
+        WEB_REQUEST,  # consistent with an empty first packet
+    ]
+    frame = flows_frame(
+        [flow_from_packets(p, count_first_data_packet=False) for p in flows]
+    )
+    frame["syn_flag_count"] = 1.0
+    assert perturb.a13_contradicted(frame).tolist() == [True, True, False]
+
+
 def test_padding_is_refused_when_the_first_packet_could_carry_data() -> None:
     # A request flow: SYN, empty ACKs, one data packet. The exporter counts one
     # data packet, but cannot tell whether the uncounted first packet had data.
@@ -289,6 +333,6 @@ def test_reach_reports_the_share_of_each_family_a_perturbation_can_touch() -> No
 
     assert table.loc["dos", "flows"] == 2
     assert table.loc["dos", "padding_8_bytes"] == 0.5  # WEB_REQUEST is ambiguous
-    assert table.loc["dos", "ambiguous_tcp_with_syn"] == 0.0  # no SYN flag recorded
+    assert table.loc["dos", "known_only_by_a13"] == 0.0  # no SYN flag recorded
     assert table.loc["port_scan", "padding_8_bytes"] == 0.0
     assert table.loc["port_scan", "dilation_2"] == 1.0

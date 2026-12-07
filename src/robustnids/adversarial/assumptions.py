@@ -71,7 +71,7 @@ class _Columns:
 
 
 def consistency_checks(frame: pd.DataFrame) -> pd.DataFrame:
-    """A2-A6, A11 and A12: relationships between recorded features, one row each."""
+    """A2-A6 and A11-A13: relationships between recorded features, one row each."""
     f = _Columns(frame)
     n_f, n_b = f["total_fwd_packet"], f["total_bwd_packets"]
     bytes_f, bytes_b = f["total_length_of_fwd_packet"], f["total_length_of_bwd_packet"]
@@ -230,6 +230,24 @@ def consistency_checks(frame: pd.DataFrame) -> pd.DataFrame:
     rows.append(
         _row(
             "A12: non-TCP total_tcp_flow_time is 0", ~tcp, f["total_tcp_flow_time"] == 0
+        )
+    )
+
+    # A13: in a TCP flow with a SYN, the first forward packet is an empty SYN, so
+    # no such flow has payload in every forward packet or in its first one only.
+    syn = (f["protocol"] == TCP) & (f["syn_flag_count"] > 0) & has_fwd
+    rows.append(
+        _row(
+            "A13: TCP flows with a SYN never carry payload in every forward packet",
+            syn,
+            f["fwd_packet_length_min"] == 0,
+        )
+    )
+    rows.append(
+        _row(
+            "A13: TCP flows with a SYN never carry payload in the first packet only",
+            syn,
+            ~((bytes_f > 0) & (active_f == 0)),
         )
     )
 
@@ -397,7 +415,7 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "",
         f"- Source SHA-256: `{source_sha256}`",
         "",
-        "## Consistency checks (A2-A6, A11, A12)",
+        "## Consistency checks (A2-A6, A11-A13)",
         "",
         "Rows where the relationship holds, up to floating-point rounding. Rows are "
         "checked only where the relationship is defined.",
@@ -436,8 +454,9 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "Share of flows that each perturbation may touch under the eligibility "
         "rules, per family; benign includes Attempted flows. Padding needs a known "
         "number of forward data packets: `padding_count_ambiguous` is the share "
-        "where the uncounted first packet might carry payload, and "
-        "`ambiguous_tcp_with_syn` the part of those that are TCP flows with a SYN.",
+        "where the uncounted first packet might carry payload, `known_only_by_a13` "
+        "the share whose count is known only through assumption A13, and "
+        "`a13_contradicted` the share of flows whose sizes contradict A13.",
         "",
         markdown_table(report.tables["reach"]),
     ]
