@@ -15,14 +15,24 @@ false alarms and inference time.
 
 ## Findings so far
 
-- **Random splits overstate performance on CIC-IDS2017.** In a stratified random split
-  of the corrected release, 44.6% of test attack flows have an exact copy in training;
-  grouping identical flows removes this, but splitting by time alone still leaves
-  37.6% ([split summary](reports/splits/cicids2017_improved/summary.md)).
-- **Known attack families are easy.** On a leakage-aware time-block split, tree
-  ensembles detect essentially every test attack at a 1% false-positive rate, which
-  says little about unseen attacks ([results](docs/RESULTS.md)).
-- Next: detection of attack families never seen in training, and of later traffic.
+All on the corrected CIC-IDS2017 release, at an alert threshold that flags 1% of
+benign validation traffic, across three seeds.
+
+- **Leakage controls barely change results while the attack families overlap.** In a
+  random split, about 45% of test attack flows have an exact copy in training. Yet
+  the random, duplicate-free and time-block splits all let tree ensembles detect
+  essentially every test attack: other flows from the same attack campaigns are
+  enough ([E02](docs/RESULTS.md#e02-the-same-models-under-four-evaluation-protocols-rq1)).
+- **Detection breaks on attack families the model has never seen.** Trained on
+  Monday–Tuesday and tested on Wednesday–Friday, no model detects more than 19% of
+  attacks. With one family left out of training, recall ranges from 100% (DDoS) to
+  under 1% (port scans, for three of four models), and for botnet it swings from
+  under 1% to 87% depending on the seed
+  ([E03](docs/RESULTS.md#e03-attack-families-never-seen-in-training-rq2)).
+- **Some models rank unseen attacks as less suspicious than normal traffic**, with
+  ROC-AUC far below the 0.5 of random guessing.
+- Next: how far an attacker can evade these detectors by changing flow statistics
+  within realistic constraints (Milestone 6).
 
 ## Research questions
 
@@ -83,13 +93,14 @@ modified, and are not redistributed in this repository. See
    uv run python -m robustnids data audit
    ```
 
-4. **Build evaluation splits.** Writes a manifest for each split regime (random,
-   duplicate-grouped, time-block, day-forward and one leave-one-family-out split per
-   evaluated attack family) to `data/splits/cicids2017_improved/`, and a summary with
-   per-family counts and memorisation risk to `reports/splits/cicids2017_improved/`:
+4. **Build evaluation splits.** For each seed, writes a manifest per split regime
+   (random, duplicate-grouped, time-block, day-forward and one leave-one-family-out split
+   per evaluated attack family) to `data/splits/cicids2017_improved/seed<k>/`, and a
+   summary with per-family counts and memorisation risk to
+   `reports/splits/cicids2017_improved/seed<k>.md`:
 
    ```bash
-   uv run python -m robustnids splits make
+   uv run python -m robustnids splits make --seeds 42 43 44
    ```
 
 5. **Run an experiment.** Each experiment is a TOML file in `configs/experiments/`.
@@ -104,7 +115,9 @@ modified, and are not redistributed in this repository. See
    ```
 
    Commit your changes before running, so each record points at the exact code that
-   produced it.
+   produced it. Each seed in a configuration selects both the split built with that
+   seed and the model's randomness. Long experiments can be continued after an
+   interruption with `--resume`, which reuses only records from the same clean commit.
 
 Tests in `tests/test_real_data.py` re-check the real data and every split's guarantees
 whenever the processed dataset is present, and are skipped elsewhere.

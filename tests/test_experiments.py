@@ -1,10 +1,11 @@
-import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from conftest import make_capture
+from conftest import make_capture, read_json
 from robustnids import splits
 from robustnids.data import cicids2017 as schema
 from robustnids.data.audit import row_hashes
@@ -12,13 +13,14 @@ from robustnids.experiments import config as experiment_config
 from robustnids.experiments import runner
 
 ROOT = Path(__file__).resolve().parents[1]
-E01 = ROOT / "configs" / "experiments" / "E01_time_block_baselines.toml"
+CONFIGS = ROOT / "configs" / "experiments"
+E01 = CONFIGS / "E01_time_block_baselines.toml"
 
 
 def test_committed_experiment_configs_are_valid() -> None:
-    configs = sorted((ROOT / "configs" / "experiments").glob("*.toml"))
+    configs = sorted(CONFIGS.glob("*.toml"))
 
-    assert E01 in configs
+    assert {path.name[:3] for path in configs} >= {"E01", "E02", "E03"}
     for path in configs:
         experiment_config.load_config(path)
 
@@ -44,62 +46,106 @@ def test_config_with_unknown_model_is_rejected(tmp_path: Path) -> None:
         experiment_config.load_config(_write(tmp_path, text))
 
 
-def _small_config() -> experiment_config.ExperimentConfig:
-    return experiment_config.ExperimentConfig(
-        id="T01",
-        title="test",
-        research_question="RQ1",
-        split="time_block",
-        feature_set="behavioural",
-        models=("numpy_logreg", "xgboost"),
-        seeds=(1,),
-        target_fprs=(0.05, 0.01),
-    )
+def _small_config(**overrides) -> experiment_config.ExperimentConfig:
+    settings = {
+        "id": "T01",
+        "title": "test",
+        "research_question": "RQ1",
+        "splits": ("time_block", "day_forward"),
+        "feature_set": "behavioural",
+        "models": ("numpy_logreg", "xgboost"),
+        "seeds": (1, 2),
+        "target_fprs": (0.05, 0.01),
+    }
+    return experiment_config.ExperimentConfig(**{**settings, **overrides})
 
 
 @pytest.fixture(scope="module")
-def capture_and_split(tmp_path_factory):
+def capture_and_loader(tmp_path_factory):
+    """A synthetic capture with saved splits for seeds 1 and 2."""
     flows = make_capture()
-    split = splits.time_block_split(flows, seed=0)
     hashes = row_hashes(flows, schema.FLOW_FEATURE_COLUMNS)
-    directory = tmp_path_factory.mktemp("splits")
-    seen = splits.seen_in_train(split.partition, hashes)
-    splits.save(split, flows, seen, directory, source_sha256="abc")
-    return flows, splits.load(directory, "time_block", flows, source_sha256="abc")
+    base = tmp_path_factory.mktemp("splits")
+    for seed in (1, 2):
+        built, _ = splits.build_all(flows, seed, feature_hashes=hashes)
+        for split in built:
+            seen = splits.seen_in_train(split.partition, hashes)
+            splits.save(split, flows, seen, splits.seed_dir(base, seed), "abc")
+
+    def load_split(name: str, seed: int) -> splits.LoadedSplit:
+        return splits.load(splits.seed_dir(base, seed), name, flows, "abc")
+
+    return flows, load_split
 
 
-def test_experiment_writes_a_record_per_model_and_a_summary(
-    capture_and_split, tmp_path: Path
+@pytest.fixture
+def clean_commit(monkeypatch):
+    state = {"commit": "abc123", "dirty": False}
+    monkeypatch.setattr(runner, "git_state", lambda outputs=None: dict(state))
+    return state
+
+
+def test_experiment_writes_a_record_per_split_model_and_seed(
+    capture_and_loader, tmp_path: Path, clean_commit
 ) -> None:
-    flows, split = capture_and_split
+    flows, load_split = capture_and_loader
 
-    runner.run_experiment(_small_config(), flows, split, "abc", tmp_path)
+    records = runner.run_experiment(_small_config(), flows, load_split, "abc", tmp_path)
 
-    record = json.loads((tmp_path / "runs" / "xgboost_seed1.json").read_text())
-    assert record["source_sha256"] == "abc"
-    assert record["split_params"]["block_minutes"] == splits.DEFAULT_BLOCK_MINUTES
-    assert {"commit", "dirty"} <= record["environment"]["git"].keys()
-    assert set(record["test"]) == {"all", "unseen_vectors"}
-    assert (
-        record["test"]["all"]["ranking"]["flows"] == record["partition_sizes"]["test"]
-    )
-    numpy_record = json.loads(
-        (tmp_path / "runs" / "numpy_logreg_seed1.json").read_text()
+    assert len(records) == 2 * 2 * 2
+    record = read_json(tmp_path / "runs" / "day_forward" / "xgboost_seed2.json")
+    assert record["seed"] == record["split_params"]["seed"] == 2
+    assert record["environment"]["git"] == clean_commit
+    assert set(record["test"]) == {"all", "unseen_vectors", "by_day"}
+    assert list(record["test"]["by_day"]) == ["wednesday", "thursday", "friday"]
+    numpy_record = read_json(
+        tmp_path / "runs" / "time_block" / "numpy_logreg_seed1.json"
     )
     expected = {"n_iter", "max_iter", "final_loss", "gradient_norm"}
     assert expected <= numpy_record["training"].keys()
-    summary = (tmp_path / "summary.md").read_text()
-    assert "(n=" in summary
-    assert "numpy_logreg (seed 1)" in summary
-    assert "xgboost (seed 1)" in summary
+
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "| time_block |" in summary and "| day_forward |" in summary
+    assert "±" in summary  # two seeds give a spread
+    assert "per test day" in summary
+    assert "(n≈" in summary
 
 
-def test_thresholds_do_not_depend_on_test_data(capture_and_split) -> None:
-    flows, split = capture_and_split
+def test_resume_reuses_records_from_the_same_clean_commit(
+    capture_and_loader, tmp_path: Path, clean_commit
+) -> None:
+    flows, load_split = capture_and_loader
+    config = _small_config(splits=("time_block",), models=("numpy_logreg",), seeds=(1,))
+    runner.run_experiment(config, flows, load_split, "abc", tmp_path)
+    path = tmp_path / "runs" / "time_block" / "numpy_logreg_seed1.json"
+    marked = path.read_text(encoding="utf-8").replace('"T01"', '"marker"')
+    path.write_text(marked, encoding="utf-8")
+
+    records = runner.run_experiment(
+        config, flows, load_split, "abc", tmp_path, resume=True
+    )
+
+    assert records[0]["experiment"] == "marker"  # reused, not recomputed
+
+
+def test_resume_refuses_records_from_other_code(
+    capture_and_loader, tmp_path: Path, clean_commit
+) -> None:
+    flows, load_split = capture_and_loader
+    config = _small_config(splits=("time_block",), models=("numpy_logreg",), seeds=(1,))
+    runner.run_experiment(config, flows, load_split, "abc", tmp_path)
+    clean_commit["commit"] = "def456"
+
+    with pytest.raises(runner.ResumeError, match="abc123"):
+        runner.run_experiment(config, flows, load_split, "abc", tmp_path, resume=True)
+
+
+def test_thresholds_do_not_depend_on_test_data(capture_and_loader) -> None:
+    flows, load_split = capture_and_loader
+    split = load_split("time_block", 1)
     config = _small_config()
     altered = flows.copy()
-    test_rows = split.partition == splits.TEST
-    altered.loc[test_rows, "flow_duration"] *= 1000  # change only the test flows
+    altered.loc[split.partition == splits.TEST, "flow_duration"] *= 1000
 
     original = runner.run_one(config, "numpy_logreg", 1, flows, split)
     changed = runner.run_one(config, "numpy_logreg", 1, altered, split)
@@ -120,3 +166,34 @@ def test_training_diagnostics_reveal_whether_a_model_converged() -> None:
     diagnostics = runner.training_diagnostics(stopped_early)
 
     assert diagnostics["n_iter"] == diagnostics["max_iter"] == 2
+
+
+def _git(repo: Path, *args: str) -> None:
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_git_state_ignores_results_but_not_code(tmp_path: Path, monkeypatch) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "model.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "initial")
+    monkeypatch.chdir(repo / "src")  # the check must cover the whole tree
+    outputs = repo / "reports" / "experiments"
+
+    assert runner.git_state(outputs)["dirty"] is False
+
+    (outputs / "E02").mkdir(parents=True)
+    (outputs / "E02" / "summary.md").write_text("results\n", encoding="utf-8")
+    assert runner.git_state(outputs)["dirty"] is False
+    assert runner.git_state()["dirty"] is True
+
+    (repo / "notes.txt").write_text("new\n", encoding="utf-8")
+    assert runner.git_state(outputs)["dirty"] is True
+
+    (repo / "notes.txt").unlink()
+    (repo / "src" / "model.py").write_text("x = 2\n", encoding="utf-8")
+    assert runner.git_state(outputs)["dirty"] is True

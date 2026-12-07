@@ -9,7 +9,7 @@ not when code merely exists.
 | M2 Data acquisition and quality audit | Complete (explain-back pending) |
 | M3 Preprocessing, feature sets and splits | Complete (explain-back pending) |
 | M4 Baseline models | Complete (explain-back pending) |
-| M5 Evaluation-protocol experiments (RQ1, RQ2) | Not started |
+| M5 Evaluation-protocol experiments (RQ1, RQ2) | Complete (explain-back pending) |
 | M6 Adversarial robustness (RQ3) | Not started |
 | M7 Defences (RQ4, RQ5) | Not started |
 | M8 UNSW-NB15 replication | Not started |
@@ -66,8 +66,15 @@ not when code merely exists.
 
 ## M5 Evaluation-protocol experiments
 
-- Split-sensitivity, leave-one-family-out, benign-drift and day-forward results, with
-  block-bootstrap confidence intervals and attack prevalence reported.
+- [x] Experiment design recorded in decision 0008: three seeds selecting both split and
+  model, one fixed configuration per model, Wilson intervals for small families, and
+  per-day benign drift.
+- [x] Splits regenerated for seeds 42, 43 and 44, with their summaries committed.
+- [x] E02 (split sensitivity) and E03 (unseen attack families) run on the real dataset,
+  every record from one clean commit.
+- [x] Seed 42 reproduces the E01 time-block results exactly.
+- [x] Results reviewed and interpreted in `docs/RESULTS.md`.
+- [ ] Explain-back review of the E02 and E03 findings.
 
 ## M6 Adversarial robustness
 

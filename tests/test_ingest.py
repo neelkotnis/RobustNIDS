@@ -1,5 +1,4 @@
 import io
-import json
 from datetime import date
 from pathlib import Path
 
@@ -7,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from conftest import make_raw_day, write_archive
+from conftest import make_raw_day, read_json, write_archive
 from robustnids import provenance
 from robustnids.data import cicids2017 as schema
 from robustnids.data import ingest
@@ -49,7 +48,7 @@ def test_ingest_summary_links_output_to_source_hash(tmp_path: Path) -> None:
 
     ingest.ingest(raw_dir, manifest_path, out_dir)
 
-    summary = json.loads((out_dir / ingest.SUMMARY_FILENAME).read_text())
+    summary = read_json(out_dir / ingest.SUMMARY_FILENAME)
     expected_hash = provenance.load(manifest_path).files[0].sha256
     assert summary["source_sha256"] == expected_hash
 

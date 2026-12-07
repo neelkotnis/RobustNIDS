@@ -5,11 +5,14 @@ Example (``configs/experiments/E01_time_block_baselines.toml``)::
     id = "E01"
     title = "Baseline detection on the time-block split"
     research_question = "RQ1"
-    split = "time_block"
+    splits = ["time_block"]
     feature_set = "behavioural"
     models = ["numpy_logreg", "logreg", "random_forest", "xgboost", "mlp"]
     seeds = [42]
     target_fprs = [0.01, 0.001]
+
+Each seed selects both the split manifests built with that seed and the model's
+own randomness, so spread across seeds reflects both sources of variation.
 """
 
 from __future__ import annotations
@@ -31,7 +34,7 @@ class ExperimentConfig:
     id: str
     title: str
     research_question: str
-    split: str
+    splits: tuple[str, ...]
     feature_set: str
     models: tuple[str, ...]
     seeds: tuple[int, ...]
@@ -43,8 +46,8 @@ class ExperimentConfig:
             raise ConfigError(f"Unknown models: {unknown_models}")
         if self.feature_set not in FEATURE_SETS:
             raise ConfigError(f"Unknown feature set {self.feature_set!r}")
-        if not self.models or not self.seeds or not self.target_fprs:
-            raise ConfigError("models, seeds and target_fprs must not be empty")
+        if not self.splits or not self.models or not self.seeds or not self.target_fprs:
+            raise ConfigError("splits, models, seeds and target_fprs must not be empty")
         if not all(0 < fpr < 1 for fpr in self.target_fprs):
             raise ConfigError("Every target false-positive rate must be in (0, 1)")
 
@@ -62,7 +65,7 @@ def load_config(path: Path) -> ExperimentConfig:
         id=str(raw["id"]),
         title=str(raw["title"]),
         research_question=str(raw["research_question"]),
-        split=str(raw["split"]),
+        splits=tuple(str(name) for name in raw["splits"]),
         feature_set=str(raw["feature_set"]),
         models=tuple(raw["models"]),
         seeds=tuple(int(seed) for seed in raw["seeds"]),

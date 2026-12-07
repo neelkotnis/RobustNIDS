@@ -1,0 +1,17 @@
+# RQ2: can models detect an attack family they never saw in training?
+# Each split withholds one family from training and validation (decision 0004).
+id = "E03"
+title = "Detection of attack families never seen in training"
+research_question = "RQ2"
+splits = [
+    "loo_brute_force",
+    "loo_dos",
+    "loo_ddos",
+    "loo_port_scan",
+    "loo_botnet",
+    "loo_web_attack",
+]
+feature_set = "behavioural"
+models = ["logreg", "random_forest", "xgboost", "mlp"]
+seeds = [42, 43, 44]
+target_fprs = [0.01, 0.001]

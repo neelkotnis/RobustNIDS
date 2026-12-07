@@ -224,11 +224,20 @@ def leave_one_family_out_split(
     return Split(f"loo_{family}", "leave_one_family_out", base, params)
 
 
+def seed_dir(base: Path, seed: int) -> Path:
+    """Directory holding the manifests built with one split seed."""
+    return base / f"seed{seed}"
+
+
 def build_all(
-    frame: pd.DataFrame, seed: int, minutes: int = DEFAULT_BLOCK_MINUTES
+    frame: pd.DataFrame,
+    seed: int,
+    minutes: int = DEFAULT_BLOCK_MINUTES,
+    feature_hashes: np.ndarray | None = None,
 ) -> tuple[list[Split], np.ndarray]:
     """Every regime used in the experiments, plus the feature hashes they share."""
-    feature_hashes = row_hashes(frame, FLOW_FEATURE_COLUMNS)
+    if feature_hashes is None:
+        feature_hashes = row_hashes(frame, FLOW_FEATURE_COLUMNS)
     splits = [
         random_split(frame, seed),
         duplicate_grouped_split(frame, seed, feature_hashes),

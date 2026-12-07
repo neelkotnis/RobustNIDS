@@ -104,20 +104,75 @@ def ranking_metrics(is_attack: np.ndarray, scores: np.ndarray) -> dict[str, floa
     }
 
 
+def wilson_interval(
+    successes: int, trials: int, z: float = 1.96
+) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion such as recall.
+
+    Unlike the normal approximation it stays inside [0, 1] and remains sensible
+    for small samples, e.g. 18 of 18 web-attack flows detected.
+    """
+    if trials == 0:
+        return float("nan"), float("nan")
+    p = successes / trials
+    denominator = 1 + z**2 / trials
+    centre = (p + z**2 / (2 * trials)) / denominator
+    half_width = (
+        z * np.sqrt(p * (1 - p) / trials + z**2 / (4 * trials**2)) / denominator
+    )
+    return float(centre - half_width), float(centre + half_width)
+
+
 def family_recall(
     families: np.ndarray, is_attack: np.ndarray, flagged: np.ndarray
 ) -> dict[str, dict[str, float]]:
-    """Recall per attack family: how much of each family is caught."""
+    """Recall per attack family, with a 95% Wilson interval."""
     families = np.asarray(families).astype(str)
     attack = np.asarray(is_attack, dtype=bool)
     flagged = np.asarray(flagged, dtype=bool)
     result = {}
     for family in sorted(set(families[attack])):
         rows = attack & (families == family)
+        flows, detected = int(rows.sum()), int(flagged[rows].sum())
+        low, high = wilson_interval(detected, flows)
         result[family] = {
+            "flows": flows,
+            "detected": detected,
+            "recall": detected / flows,
+            "recall_low": low,
+            "recall_high": high,
+        }
+    return result
+
+
+def by_day(
+    days: np.ndarray,
+    is_attack: np.ndarray,
+    scores: np.ndarray,
+    thresholds: dict[float, float],
+) -> dict[str, dict[str, object]]:
+    """False-positive rate and recall per capture day at each frozen threshold.
+
+    On a day-forward split this shows whether false alarms grow on later days
+    (benign drift) separately from how well attacks are caught.
+    """
+    days = np.asarray(days).astype(str)
+    result = {}
+    for day in dict.fromkeys(days):  # preserves capture order
+        rows = days == day
+        y, s = np.asarray(is_attack)[rows], np.asarray(scores)[rows]
+        result[day] = {
             "flows": int(rows.sum()),
-            "detected": int(flagged[rows].sum()),
-            "recall": float(flagged[rows].mean()),
+            "attacks": int(y.sum()),
+            "operating_points": {
+                f"fpr_{target:g}": {
+                    "false_positive_rate": _ratio(
+                        int((~y & (s > threshold)).sum()), int((~y).sum())
+                    ),
+                    "recall": _ratio(int((y & (s > threshold)).sum()), int(y.sum())),
+                }
+                for target, threshold in thresholds.items()
+            },
         }
     return result
 
@@ -128,8 +183,9 @@ def evaluate(
     families: np.ndarray,
     thresholds: dict[float, float],
     seen_in_train: np.ndarray | None = None,
+    days: np.ndarray | None = None,
 ) -> dict[str, object]:
-    """All metrics on a test set, and again on flows unseen in training.
+    """All metrics on a test set, again on flows unseen in training, and per day.
 
     ``unseen_vectors`` keeps only test flows whose exact feature vector never
     occurs in training, separating generalisation from memorisation.
@@ -155,4 +211,6 @@ def evaluate(
                 for target, threshold in thresholds.items()
             },
         }
+    if days is not None:
+        results["by_day"] = by_day(days, is_attack, scores, thresholds)
     return results
