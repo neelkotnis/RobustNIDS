@@ -132,13 +132,6 @@ data/             Local datasets (ignored by Git) and committed provenance manif
 reports/          Generated reports, such as the data quality audit
 ```
 
-## How this project is built
-
-The research direction, methodology decisions and reviews are mine. The code is written
-with AI assistance (Anthropic's Claude) under my direction: each change is specified,
-reviewed, tested and committed by me in small steps. Architectural decisions and their
-reasoning are recorded in [docs/decisions/](docs/decisions/).
-
 ## Licence and citation
 
 The code is released under the [MIT licence](LICENSE). To cite the software or its
