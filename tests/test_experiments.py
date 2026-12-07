@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -79,7 +81,7 @@ def capture_and_loader(tmp_path_factory):
 @pytest.fixture
 def clean_commit(monkeypatch):
     state = {"commit": "abc123", "dirty": False}
-    monkeypatch.setattr(runner, "git_state", lambda: dict(state))
+    monkeypatch.setattr(runner, "git_state", lambda outputs=None: dict(state))
     return state
 
 
@@ -164,3 +166,34 @@ def test_training_diagnostics_reveal_whether_a_model_converged() -> None:
     diagnostics = runner.training_diagnostics(stopped_early)
 
     assert diagnostics["n_iter"] == diagnostics["max_iter"] == 2
+
+
+def _git(repo: Path, *args: str) -> None:
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_git_state_ignores_results_but_not_code(tmp_path: Path, monkeypatch) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "model.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "initial")
+    monkeypatch.chdir(repo / "src")  # the check must cover the whole tree
+    outputs = repo / "reports" / "experiments"
+
+    assert runner.git_state(outputs)["dirty"] is False
+
+    (outputs / "E02").mkdir(parents=True)
+    (outputs / "E02" / "summary.md").write_text("results\n", encoding="utf-8")
+    assert runner.git_state(outputs)["dirty"] is False
+    assert runner.git_state()["dirty"] is True
+
+    (repo / "notes.txt").write_text("new\n", encoding="utf-8")
+    assert runner.git_state(outputs)["dirty"] is True
+
+    (repo / "notes.txt").unlink()
+    (repo / "src" / "model.py").write_text("x = 2\n", encoding="utf-8")
+    assert runner.git_state(outputs)["dirty"] is True

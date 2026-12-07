@@ -40,27 +40,41 @@ logger = logging.getLogger(__name__)
 _LIBRARIES = ("numpy", "pandas", "scikit-learn", "xgboost-cpu", "torch")
 
 
-def git_state() -> dict[str, object]:
+def git_state(outputs: Path | None = None) -> dict[str, object]:
+    """The current commit, and whether the working tree differs from it.
+
+    Files under ``outputs`` are experiment results, not code, so they do not
+    count as uncommitted changes. Without this, the records written by one
+    experiment would mark every later experiment as dirty.
+    """
+
     def git(*args: str) -> str:
         return subprocess.run(
             ["git", *args], capture_output=True, text=True, check=True
         ).stdout.strip()
 
     try:
+        pathspecs = [":/"]  # the whole tree, whatever the current folder
+        if outputs is not None:
+            top = Path(git("rev-parse", "--show-toplevel")).resolve()
+            resolved = outputs.resolve()
+            if resolved != top and resolved.is_relative_to(top):
+                relative = resolved.relative_to(top).as_posix()
+                pathspecs.append(f":(top,exclude){relative}")
         return {
             "commit": git("rev-parse", "HEAD"),
-            "dirty": bool(git("status", "--porcelain")),
+            "dirty": bool(git("status", "--porcelain", "--", *pathspecs)),
         }
     except (OSError, subprocess.CalledProcessError):
         return {"commit": "unknown", "dirty": None}
 
 
-def environment() -> dict[str, object]:
+def environment(outputs: Path | None = None) -> dict[str, object]:
     return {
         "python": platform.python_version(),
         "platform": platform.platform(),
         "libraries": {name: version(name) for name in _LIBRARIES},
-        "git": git_state(),
+        "git": git_state(outputs),
     }
 
 
@@ -187,7 +201,9 @@ def run_experiment(
     With ``resume``, runs whose record was already written by the same clean
     commit are reused instead of repeated.
     """
-    env = environment()
+    # Every experiment writes under the same parent folder, so results already
+    # written by other experiments are not mistaken for code changes.
+    env = environment(outputs=out_dir.parent)
     if env["git"]["dirty"]:
         logger.warning(
             "The working tree has uncommitted changes; results will be marked as "
