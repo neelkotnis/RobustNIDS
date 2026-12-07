@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from robustnids import __version__, provenance, splits
-from robustnids.adversarial import assumptions
+from robustnids.adversarial import assumptions, attack
 from robustnids.data import audit, ingest, labels
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
@@ -124,7 +124,8 @@ def _make_splits(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _run_experiment(args: argparse.Namespace) -> int:
+def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
+    """Run a configured experiment; ``analysis`` may replace the run and summary."""
     config = experiment_config.load_config(args.config)
     summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
     source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
@@ -138,10 +139,14 @@ def _run_experiment(args: argparse.Namespace) -> int:
 
     out_dir = args.out_dir / config.id
     runner.run_experiment(
-        config, frame, load_split, source_sha256, out_dir, args.resume
+        config, frame, load_split, source_sha256, out_dir, args.resume, **analysis
     )
     logger.info("Wrote %s", out_dir / "summary.md")
     return EXIT_OK
+
+
+def _run_attack(args: argparse.Namespace) -> int:
+    return _run_experiment(args, run=attack.run_attack, render=attack.render_summary)
 
 
 def _check_assumptions(args: argparse.Namespace) -> int:
@@ -250,6 +255,21 @@ def _build_parser() -> argparse.ArgumentParser:
     check.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
     check.add_argument("--report-dir", type=Path, default=DEFAULT_ASSUMPTIONS_DIR)
     check.set_defaults(handler=_check_assumptions)
+
+    run_attack = adversarial_commands.add_parser(
+        "attack",
+        help="train each model, then attack its test attacks within the budget grid",
+    )
+    run_attack.add_argument("config", type=Path)
+    run_attack.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    run_attack.add_argument("--splits-dir", type=Path, default=DEFAULT_SPLITS_DIR)
+    run_attack.add_argument("--out-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
+    run_attack.add_argument(
+        "--resume",
+        action="store_true",
+        help="reuse runs already recorded by the same clean commit",
+    )
+    run_attack.set_defaults(handler=_run_attack)
 
     return parser
 
