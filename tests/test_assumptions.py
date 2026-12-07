@@ -178,3 +178,17 @@ def test_subflow_profile_compares_flows_with_and_without_subflows() -> None:
     assert table.loc["flows"].tolist() == [2, 2]
     assert table.loc["with every gap above 1 s"].tolist() == [0.0, 1.0]
     assert table.loc["with subflow_fwd_packets equal to 1"].tolist() == [0.0, 1.0]
+
+
+def test_a12_checks_tcp_flow_time_against_duration() -> None:
+    flows = _flows()  # flow_from_packets sets total_tcp_flow_time to the duration
+    flows.loc[3, "total_tcp_flow_time"] = flows.loc[3, "flow_duration"] * 2
+    checks = assumptions.consistency_checks(flows)
+    equal = checks.loc["A12: TCP total_tcp_flow_time equals flow_duration"]
+    assert (equal["rows_checked"], equal["rows_holding"]) == (4, 3)
+    assert (
+        checks.loc[
+            "A12: TCP total_tcp_flow_time is at most flow_duration", "rows_holding"
+        ]
+        == 3
+    )

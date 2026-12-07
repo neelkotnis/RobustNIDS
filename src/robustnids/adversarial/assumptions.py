@@ -70,7 +70,7 @@ class _Columns:
 
 
 def consistency_checks(frame: pd.DataFrame) -> pd.DataFrame:
-    """A2-A6 and A11: relationships between recorded features, one row each."""
+    """A2-A6, A11 and A12: relationships between recorded features, one row each."""
     f = _Columns(frame)
     n_f, n_b = f["total_fwd_packet"], f["total_bwd_packets"]
     bytes_f, bytes_b = f["total_length_of_fwd_packet"], f["total_length_of_bwd_packet"]
@@ -201,6 +201,28 @@ def consistency_checks(frame: pd.DataFrame) -> pd.DataFrame:
                 _close(f[column], expected, expected),
             )
         )
+
+    # A12: total_tcp_flow_time is a span inside the flow, so dilation scales it.
+    tcp = f["protocol"] == TCP
+    rows.append(
+        _row(
+            "A12: TCP total_tcp_flow_time equals flow_duration",
+            tcp,
+            _close(f["total_tcp_flow_time"], f["flow_duration"], f["flow_duration"]),
+        )
+    )
+    rows.append(
+        _row(
+            "A12: TCP total_tcp_flow_time is at most flow_duration",
+            tcp,
+            f["total_tcp_flow_time"] <= f["flow_duration"] * (1 + RTOL),
+        )
+    )
+    rows.append(
+        _row(
+            "A12: non-TCP total_tcp_flow_time is 0", ~tcp, f["total_tcp_flow_time"] == 0
+        )
+    )
 
     # A11: every packet in a bulk carries payload, so bytes per bulk >= packets.
     for direction in ("fwd", "bwd"):
@@ -431,7 +453,7 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "",
         f"- Source SHA-256: `{source_sha256}`",
         "",
-        "## Consistency checks (A2-A6, A11)",
+        "## Consistency checks (A2-A6, A11, A12)",
         "",
         "Rows where the relationship holds, up to floating-point rounding. Rows are "
         "checked only where the relationship is defined.",
