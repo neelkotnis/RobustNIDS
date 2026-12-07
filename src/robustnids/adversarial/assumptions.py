@@ -31,6 +31,7 @@ class AssumptionReport:
     checks: pd.DataFrame
     facts: dict[str, float | int]
     tables: dict[str, pd.DataFrame] = field(default_factory=dict)
+    diagnostics: dict[str, float | int | str] = field(default_factory=dict)
 
 
 def _close(observed: np.ndarray, expected: np.ndarray, scale: np.ndarray) -> np.ndarray:
@@ -264,6 +265,71 @@ def exporter_facts(frame: pd.DataFrame) -> dict[str, float | int]:
     }
 
 
+def _share(mask: pd.Series) -> float:
+    return float(mask.mean()) if len(mask) else float("nan")
+
+
+def _common_values(values: pd.Series, n: int = 4) -> str:
+    shares = values.round(3).value_counts(normalize=True).head(n)
+    return ", ".join(f"{value:g} ({share:.1%})" for value, share in shares.items())
+
+
+def diagnostics(frame: pd.DataFrame) -> dict[str, float | int | str]:
+    """Measurements that explain how A3, A4, A6 and the bulk threshold behave.
+
+    Hypotheses under test: ``fwd_act_data_pkts`` omits the flow's first packet,
+    and subflow features divide the totals by a count of gaps above 1 second.
+    """
+    n_f = frame["total_fwd_packet"]
+    bytes_f = frame["total_length_of_fwd_packet"]
+    active = frame["fwd_act_data_pkts"]
+    all_data = (n_f > 0) & (frame["fwd_packet_length_min"] > 0)
+    no_active = (bytes_f > 0) & (active == 0)
+    short_gaps = frame["flow_iat_max"] <= MICROSECONDS
+    has_fwd = n_f > 0
+    sub_packets = frame["subflow_fwd_packets"]
+    nonzero = has_fwd & (sub_packets > 0)
+    ratio = n_f[nonzero] / sub_packets[nonzero]
+    bulk = (frame["fwd_packet_per_bulk_avg"] > 0) | (
+        frame["bwd_packet_per_bulk_avg"] > 0
+    )
+    return {
+        "a3_flows_where_every_forward_packet_has_payload": int(all_data.sum()),
+        "a3_of_which_act_equals_packets": _share(active[all_data] == n_f[all_data]),
+        "a3_of_which_act_equals_packets_minus_1": _share(
+            active[all_data] == n_f[all_data] - 1
+        ),
+        "a3_forward_packets_minus_act_where_all_have_payload": _common_values(
+            n_f[all_data] - active[all_data]
+        ),
+        "a3_flows_with_forward_bytes_but_act_0": int(no_active.sum()),
+        "a3_of_which_bytes_equal_forward_max": _share(
+            bytes_f[no_active] == frame.loc[no_active, "fwd_packet_length_max"]
+        ),
+        "a3_of_which_one_forward_packet": _share(n_f[no_active] == 1),
+        "a3_flows_with_act_but_no_forward_bytes": int(
+            ((active > 0) & (bytes_f == 0)).sum()
+        ),
+        "a6_share_subflow_fwd_packets_0": _share(sub_packets[has_fwd] == 0),
+        "a6_share_0_when_no_gap_above_1s": _share(
+            sub_packets[has_fwd & short_gaps] == 0
+        ),
+        "a6_share_0_when_a_gap_above_1s": _share(
+            sub_packets[has_fwd & ~short_gaps] == 0
+        ),
+        "a6_packets_per_subflow_packet_common_values": _common_values(ratio),
+        "a6_share_ratio_is_whole_number": _share(np.isclose(ratio, np.round(ratio))),
+        "a7_flows_with_bulks_and_no_gap_below_1s": int(
+            (bulk & (frame["flow_iat_min"] > MICROSECONDS)).sum()
+        ),
+        "a7_largest_smallest_gap_in_flows_with_bulks_s": float(
+            frame.loc[bulk, "flow_iat_min"].max() / MICROSECONDS
+        )
+        if bulk.any()
+        else float("nan"),
+    }
+
+
 def _top(values: pd.Series, n: int = 3) -> str:
     shares = values.value_counts(normalize=True).head(n)
     return ", ".join(f"{value} ({share:.1%})" for value, share in shares.items())
@@ -305,6 +371,7 @@ def run_checks(frame: pd.DataFrame) -> AssumptionReport:
         checks=consistency_checks(frame),
         facts=exporter_facts(frame),
         tables={"families": family_table(frame)},
+        diagnostics=diagnostics(frame),
     )
 
 
@@ -337,6 +404,15 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "",
         markdown_table(facts),
         "",
+        "## Diagnostics (A3, A4, A6, A7)",
+        "",
+        "Tests of two explanations: `fwd_act_data_pkts` leaves out the flow's first "
+        "packet, and subflow features divide the totals by a count of gaps longer "
+        "than 1 second. Shares are of the flows named in each row; common values "
+        "list the most frequent values with their share.",
+        "",
+        markdown_table(pd.Series(report.diagnostics, dtype=object).to_frame("value")),
+        "",
         "## Attack families (A9, A10)",
         "",
         "Effective attack flows only (Attempted flows excluded). Sources and "
@@ -357,7 +433,9 @@ def write_report(
     for name, table in report.tables.items():
         table.to_csv(tables_dir / f"{name}.csv", lineterminator="\n")
     (report_dir / "facts.json").write_text(
-        json.dumps(report.facts, indent=2) + "\n", encoding="utf-8", newline="\n"
+        json.dumps({**report.facts, **report.diagnostics}, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     (report_dir / "report.md").write_text(
         render_markdown(report, source_sha256), encoding="utf-8", newline="\n"

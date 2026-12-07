@@ -131,9 +131,39 @@ def test_report_is_written_with_every_section(tmp_path: Path) -> None:
     assumptions.write_report(report, "abc123", tmp_path)
 
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
-    for heading in ("Consistency checks", "Exporter facts", "Attack families"):
+    for heading in (
+        "Consistency checks",
+        "Exporter facts",
+        "Diagnostics",
+        "Attack families",
+    ):
         assert f"## {heading}" in text
     assert "`abc123`" in text
     assert "| a1_tcp_flows | 2 |" in text  # counts stay integers
     assert (tmp_path / "tables" / "checks.csv").exists()
     assert np.isfinite(pd.read_csv(tmp_path / "tables" / "families.csv")["flows"]).all()
+
+
+def test_diagnostics_recognise_an_exporter_that_skips_the_first_packet() -> None:
+    flows = _flows()
+    # TWO_DATA_PACKETS and UPLOAD: the first forward packet carries payload.
+    flows.loc[[2, 3], "fwd_act_data_pkts"] -= 1
+    single = flows_frame([flow_from_packets([(0.0, "f", 40), (0.1, "b", 0)])])
+    single["fwd_act_data_pkts"] = 0.0
+    diagnostics = assumptions.diagnostics(pd.concat([flows, single], ignore_index=True))
+
+    assert diagnostics["a3_flows_where_every_forward_packet_has_payload"] == 3
+    assert diagnostics["a3_of_which_act_equals_packets_minus_1"] == 1.0
+    assert diagnostics["a3_flows_with_forward_bytes_but_act_0"] == 1
+    assert diagnostics["a3_of_which_bytes_equal_forward_max"] == 1.0
+
+
+def test_diagnostics_relate_zero_subflows_to_gaps_above_one_second() -> None:
+    flows = _flows()
+    flows["subflow_fwd_packets"] = 0.0  # every gap in these flows is below 1 s
+    flows.loc[3, ["flow_iat_max", "subflow_fwd_packets"]] = [2e6, 1.5]
+    diagnostics = assumptions.diagnostics(flows)
+
+    assert diagnostics["a6_share_0_when_no_gap_above_1s"] == 1.0
+    assert diagnostics["a6_share_0_when_a_gap_above_1s"] == 0.0
+    assert diagnostics["a6_packets_per_subflow_packet_common_values"] == "2 (100.0%)"
