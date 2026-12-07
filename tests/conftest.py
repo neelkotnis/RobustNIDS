@@ -134,3 +134,97 @@ def make_capture() -> pd.DataFrame:
     for day, start_hour, label in CAMPAIGNS:
         flows.loc[(flows["day"] == day) & (hour == start_hour), "label"] = label
     return labels.add_targets(flows)
+
+
+def _stats(values: list[float]) -> tuple[float, float, float, float]:
+    """Max, min, mean and sample std; all 0 for no values."""
+    if not values:
+        return 0.0, 0.0, 0.0, 0.0
+    array = np.asarray(values, dtype=float)
+    std = float(array.std(ddof=1)) if len(array) > 1 else 0.0
+    return float(array.max()), float(array.min()), float(array.mean()), std
+
+
+def flow_from_packets(
+    packets: list[tuple[float, str, int]], protocol: int = 6
+) -> dict[str, float]:
+    """Flow features computed from packets, as the threat model assumes.
+
+    ``packets`` holds (time in seconds, "f" or "b", payload bytes), in time
+    order. Lengths are payloads, standard deviations are sample statistics,
+    every gap is below the exporter's thresholds (one subflow, no idle period,
+    no bulk), and features the checks do not use stay 0.
+    """
+    times = [t for t, _, _ in packets]
+    fwd = [size for _, d, size in packets if d == "f"]
+    bwd = [size for _, d, size in packets if d == "b"]
+    fwd_max, fwd_min, fwd_mean, fwd_std = _stats(fwd)
+    bwd_max, bwd_min, bwd_mean, bwd_std = _stats(bwd)
+    all_max, all_min, all_mean, all_std = _stats(fwd + bwd)
+    gaps = list(np.diff(times) * 1e6)
+    iat_max, iat_min, iat_mean, iat_std = _stats(gaps)
+    duration = (times[-1] - times[0]) * 1e6
+    seconds = duration / 1e6
+
+    def rate(amount: float) -> float:
+        return amount / seconds if seconds > 0 else 0.0
+
+    features = dict.fromkeys(schema.FLOW_FEATURE_COLUMNS, 0.0)
+    features.update(
+        {
+            "flow_duration": duration,
+            "total_tcp_flow_time": duration,
+            "total_fwd_packet": len(fwd),
+            "total_bwd_packets": len(bwd),
+            "total_length_of_fwd_packet": sum(fwd),
+            "total_length_of_bwd_packet": sum(bwd),
+            "fwd_packet_length_max": fwd_max,
+            "fwd_packet_length_min": fwd_min,
+            "fwd_packet_length_mean": fwd_mean,
+            "fwd_packet_length_std": fwd_std,
+            "bwd_packet_length_max": bwd_max,
+            "bwd_packet_length_min": bwd_min,
+            "bwd_packet_length_mean": bwd_mean,
+            "bwd_packet_length_std": bwd_std,
+            "packet_length_max": all_max,
+            "packet_length_min": all_min,
+            "packet_length_mean": all_mean,
+            "packet_length_std": all_std,
+            "packet_length_variance": all_std**2,
+            "flow_bytes_per_s": rate(sum(fwd) + sum(bwd)),
+            "flow_packets_per_s": rate(len(packets)),
+            "fwd_packets_per_s": rate(len(fwd)),
+            "bwd_packets_per_s": rate(len(bwd)),
+            "flow_iat_max": iat_max,
+            "flow_iat_min": iat_min,
+            "flow_iat_mean": iat_mean,
+            "flow_iat_std": iat_std,
+            "average_packet_size": all_mean,
+            "fwd_segment_size_avg": fwd_mean,
+            "bwd_segment_size_avg": bwd_mean,
+            "subflow_fwd_packets": len(fwd),
+            "subflow_fwd_bytes": sum(fwd),
+            "subflow_bwd_packets": len(bwd),
+            "subflow_bwd_bytes": sum(bwd),
+            "fwd_act_data_pkts": sum(1 for size in fwd if size > 0),
+        }
+    )
+    features["protocol"] = protocol
+    return features
+
+
+def flows_frame(
+    flows: list[dict[str, float]],
+    families: list[str] | None = None,
+    sources: list[str] | None = None,
+) -> pd.DataFrame:
+    """A frame of flows with addresses and targets, ready for the checks."""
+    frame = pd.DataFrame(flows).astype(float)  # the real features are floats
+    frame["protocol"] = frame["protocol"].astype("int16")
+    n = len(frame)
+    families = families or ["benign"] * n
+    frame["src_ip"] = sources or ["192.168.10.5"] * n
+    frame["dst_ip"] = "192.168.10.50"
+    frame["family"] = pd.Categorical(families)
+    frame["is_attack"] = [family != "benign" for family in families]
+    return frame
