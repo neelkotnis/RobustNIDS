@@ -120,6 +120,21 @@ def run_one(
     frame: pd.DataFrame,
     split: LoadedSplit,
 ) -> dict[str, object]:
+    return train_and_evaluate(config, model_name, seed, frame, split)[0]
+
+
+def train_and_evaluate(
+    config: ExperimentConfig,
+    model_name: str,
+    seed: int,
+    frame: pd.DataFrame,
+    split: LoadedSplit,
+) -> tuple[dict[str, object], object]:
+    """Train, choose thresholds and score the test partition once.
+
+    Returns the run record and the fitted model, so that later analyses (such
+    as the evasion attacks) can reuse the model and its frozen thresholds.
+    """
     features = frame[list(feature_columns(config.feature_set))]
     is_attack = frame["is_attack"].to_numpy()
     train, validation, test = (split.partition == p for p in (TRAIN, VALIDATION, TEST))
@@ -138,7 +153,7 @@ def run_one(
     test_scores = model.predict_proba(features[test])[:, 1]
     predict_seconds = time.perf_counter() - started
 
-    return {
+    record = {
         "experiment": config.id,
         "model": model_name,
         "seed": seed,
@@ -166,6 +181,7 @@ def run_one(
             frame["day"].astype(str).to_numpy()[test],
         ),
     }
+    return record, model
 
 
 class ResumeError(RuntimeError):
@@ -194,13 +210,18 @@ def run_experiment(
     source_sha256: str,
     out_dir: Path,
     resume: bool = False,
+    run: Callable[..., dict[str, object]] = run_one,
+    render: Callable[[ExperimentConfig, list[dict]], str] | None = None,
 ) -> list[dict[str, object]]:
     """Run every split, seed and model in the configuration.
 
     ``load_split(name, seed)`` returns the saved split built with that seed.
     With ``resume``, runs whose record was already written by the same clean
-    commit are reused instead of repeated.
+    commit are reused instead of repeated. ``run`` produces one record and
+    ``render`` the summary; other analyses, such as the evasion attacks, pass
+    their own.
     """
+    render = render or render_summary
     # Every experiment writes under the same parent folder, so results already
     # written by other experiments are not mistaken for code changes.
     env = environment(outputs=out_dir.parent)
@@ -227,7 +248,7 @@ def run_experiment(
                     continue
                 split = split or load_split(split_name, seed)
                 logger.info("%s: running", label)
-                record = run_one(config, model_name, seed, frame, split)
+                record = run(config, model_name, seed, frame, split)
                 record["source_sha256"] = source_sha256
                 record["environment"] = env
                 record = _json_safe(record)
@@ -239,12 +260,12 @@ def run_experiment(
                     "%s: finished in %.0f s", label, record["timing"]["fit_seconds"]
                 )
     (out_dir / "summary.md").write_text(
-        render_summary(config, records), encoding="utf-8", newline="\n"
+        render(config, records), encoding="utf-8", newline="\n"
     )
     return records
 
 
-def _mean_std(values: list[float]) -> str:
+def mean_std(values: list[float]) -> str:
     present = [v for v in values if v is not None and not math.isnan(v)]
     if not present:
         return "n/a"
@@ -263,7 +284,7 @@ def _matrix(records: list[dict], splits: tuple, models: tuple, cell) -> pd.DataF
     table = {}
     for split_name in splits:
         table[split_name] = {
-            model: _mean_std(
+            model: mean_std(
                 [
                     cell(r)
                     for r in records
@@ -337,7 +358,7 @@ def _split_details(records, split_name, models, primary) -> list[str]:
     for model in models:
         runs = [r for r in in_split if r["model"] == model]
         table[model] = {
-            f"{family} (n≈{np.mean(counts):,.0f})": _mean_std(
+            f"{family} (n≈{np.mean(counts):,.0f})": mean_std(
                 [
                     _point(r, "all", primary)["families"].get(family, {}).get("recall")
                     for r in runs
@@ -364,10 +385,10 @@ def _split_details(records, split_name, models, primary) -> list[str]:
                 points = [
                     r["test"]["by_day"][day]["operating_points"][primary] for r in runs
                 ]
-                day_table[day][f"{model} FPR"] = _mean_std(
+                day_table[day][f"{model} FPR"] = mean_std(
                     [p["false_positive_rate"] for p in points]
                 )
-                day_table[day][f"{model} recall"] = _mean_std(
+                day_table[day][f"{model} recall"] = mean_std(
                     [p["recall"] for p in points]
                 )
         frame = pd.DataFrame.from_dict(day_table, orient="index")
