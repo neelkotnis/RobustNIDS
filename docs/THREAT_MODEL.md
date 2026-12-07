@@ -120,7 +120,9 @@ first packet (A3), so `d` is either that count or one more. It is known when:
 - every forward packet carries payload (`fwd_packet_length_min > 0`): `d = n_f`;
 - there is forward payload but the count is 0: the first packet is the only one,
   `d = 1`;
-- some forward packet is empty and the count is `n_f − 1`: `d = n_f − 1`.
+- some forward packet is empty and the count is `n_f − 1`: `d = n_f − 1`;
+- the flow is TCP and contains a SYN: its first forward packet is that SYN, which
+  carries no payload (A13), so `d` is the exporter's count.
 
 In addition, `B_f > 0` and `fwd_packet_length_max + p ≤ 1,460` bytes, the largest TCP
 payload in one Ethernet frame. Flows whose captured packets already exceed it (merged
@@ -210,6 +212,7 @@ features (A6).
 | A10 | Forward payloads fit in one segment | Holds except botnet, where 7.1% of flows contain merged segments up to 23,360 bytes |
 | A11 | Bulks contain only packets with payload | Holds on every flow with bulks |
 | A12 | `total_tcp_flow_time` is a span inside the flow | Holds for 93.5% of TCP flows, where it equals `flow_duration`, and it is 0 for every other protocol. In the remaining 6.5% it exceeds the flow's duration, so it spans more than the flow (probably the whole TCP connection); dilation is refused there (section 6) |
+| A13 | In a TCP flow with a SYN, the first forward packet is that SYN and carries no payload | Consistent with all 1,034,287 such flows: none carries payload in every forward packet, and none only in its first packet, both of which an empty first SYN rules out. These checks cannot detect a flow whose first packet carried payload while a later one was empty and another carried payload, so A13 is supported, not proven |
 
 ## 10. Out of scope and limitations
 
@@ -221,6 +224,9 @@ features (A6).
   reported in physical units so readers can judge this; whether the attack still
   succeeds against a real service is not tested.
 - **Uniform dilation** (section 4).
+- **Assumption A13** (section 9) makes almost every TCP attack flow paddable. It is
+  consistent with the data but not proven; without it, padding reaches under 2% of
+  attack flows.
 - Adding or removing packets, changing flags or ports, poisoning the training data,
   attacking the flow extractor itself, and unconstrained attacks in standardised feature
   space. An unconstrained comparison may be added later as an optional baseline.

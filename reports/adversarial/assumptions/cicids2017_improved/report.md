@@ -5,7 +5,7 @@ Assumption IDs refer to section 9 of docs/THREAT_MODEL.md.
 
 - Source SHA-256: `97fdb91d339e2d8cf5627f981b831e5e7e400b981c58181c451a38fd03c48883`
 
-## Consistency checks (A2-A6, A11, A12)
+## Consistency checks (A2-A6, A11-A13)
 
 Rows where the relationship holds, up to floating-point rounding. Rows are checked only where the relationship is defined.
 
@@ -23,21 +23,23 @@ Rows where the relationship holds, up to floating-point rounding. Rows are check
 | A5: packet_length_min is the smaller directional minimum | 2,044,874 | 2,044,874 | 1.0000 |
 | A5: packet_length_mean is total bytes / total packets | 2,099,976 | 2,099,976 | 1.0000 |
 | A5: packet_length_variance is the pooled sample variance | 2,099,976 | 2,099,976 | 1.0000 |
-| A6: subflow_fwd_packets equals the direction's total | 2,099,943 | 0 | 0.0000 |
-| A6: subflow_fwd_bytes equals the direction's total | 2,099,943 | 306,358 | 0.1459 |
-| A6: subflow_bwd_packets equals the direction's total | 2,044,907 | 0 | 0.0000 |
-| A6: subflow_bwd_bytes equals the direction's total | 2,044,907 | 276,845 | 0.1354 |
-| A6: fwd_segment_size_avg equals the direction's mean packet length | 2,099,943 | 2,099,943 | 1.0000 |
-| A6: bwd_segment_size_avg equals the direction's mean packet length | 2,044,907 | 2,044,907 | 1.0000 |
+| A6: subflow_fwd_packets equals the total // all packets | 2,099,976 | 2,099,976 | 1.0000 |
+| A6: subflow_fwd_bytes equals the total // all packets | 2,099,976 | 2,099,976 | 1.0000 |
+| A6: subflow_bwd_packets equals the total // all packets | 2,099,976 | 2,099,976 | 1.0000 |
+| A6: subflow_bwd_bytes equals the total // all packets | 2,099,976 | 2,099,976 | 1.0000 |
+| A6: fwd_segment_size_avg equals the mean packet length | 2,099,943 | 2,099,943 | 1.0000 |
+| A6: bwd_segment_size_avg equals the mean packet length | 2,044,907 | 2,044,907 | 1.0000 |
 | A12: TCP total_tcp_flow_time equals flow_duration | 1,098,771 | 1,027,390 | 0.9350 |
 | A12: TCP total_tcp_flow_time is at most flow_duration | 1,098,771 | 1,027,390 | 0.9350 |
 | A12: non-TCP total_tcp_flow_time is 0 | 1,001,205 | 1,001,205 | 1.0000 |
+| A13: TCP flows with a SYN never carry payload in every forward packet | 1,034,287 | 1,034,287 | 1.0000 |
+| A13: TCP flows with a SYN never carry payload in the first packet only | 1,034,287 | 1,034,287 | 1.0000 |
 | A11 fwd: bytes per bulk at least packets per bulk | 86,979 | 86,979 | 1.0000 |
 | A11 bwd: bytes per bulk at least packets per bulk | 291,647 | 291,647 | 1.0000 |
 
 ## Exporter facts (A1, A7, A8)
 
-Durations in seconds. A1: payload-based lengths give TCP flows zero-length packets; whole-packet lengths would not. A7: a gap longer than a threshold starts an idle period or a new subflow, so each threshold lies between the largest gap in flows that never crossed it and the smallest gap (or idle period) in flows that did. A8: the longest flow bounds the flow timeout from below.
+Durations in seconds. A1: payload-based lengths give TCP flows zero-length packets; whole-packet lengths would not. A7: a gap longer than the activity timeout starts an idle period, so the timeout lies between the largest gap in flows without one and the smallest idle period. A8: the longest flow bounds the flow timeout from below.
 
 |  | value |
 |---|---|
@@ -49,16 +51,13 @@ Durations in seconds. A1: payload-based lengths give TCP flows zero-length packe
 | a7_multi_packet_flows_without_idle | 1,632,894 |
 | a7_largest_gap_without_idle_s | 5.0000 |
 | a7_of_which_active_max_is_0 | 1,632,894 |
-| a7_flows_with_several_subflows | 2,099,943 |
-| a7_smallest_largest_gap_with_several_subflows_s | 0.0000 |
-| a7_largest_gap_with_one_subflow_s | 63.0174 |
 | a7_flows_with_bulks | 360,248 |
 | a8_longest_flow_s | 120.0000 |
 | a8_flow_duration_99_9th_percentile_s | 119.8937 |
 
-## Diagnostics (A3, A4, A6, A7)
+## Diagnostics (A3, A4, A7)
 
-Tests of two explanations: `fwd_act_data_pkts` leaves out the flow's first packet, and subflow features divide the totals by a count of gaps longer than 1 second. Shares are of the flows named in each row; common values list the most frequent values with their share.
+Test of the explanation that `fwd_act_data_pkts` leaves out the flow's first packet, and a lower bound on the bulk threshold. Shares are of the flows named in each row; common values list the most frequent values with their share.
 
 |  | value |
 |---|---|
@@ -70,33 +69,8 @@ Tests of two explanations: `fwd_act_data_pkts` leaves out the flow's first packe
 | a3_of_which_bytes_equal_forward_max | 1.0000 |
 | a3_of_which_one_forward_packet | 0.9831 |
 | a3_flows_with_act_but_no_forward_bytes | 0 |
-| a6_share_subflow_fwd_packets_0 | 0.9738 |
-| a6_share_0_when_no_gap_above_1s | 0.9725 |
-| a6_share_0_when_a_gap_above_1s | 0.9769 |
-| a6_packets_per_subflow_packet_common_values | 2 (68.4%), 13 (9.4%), 3 (7.1%), 7 (6.5%) |
-| a6_share_ratio_is_whole_number | 1.0000 |
 | a7_flows_with_bulks_and_no_gap_below_1s | 0 |
 | a7_largest_smallest_gap_in_flows_with_bulks_s | 0.6875 |
-
-## Subflow profile (A6)
-
-Flows with forward packets, split by whether the exporter reported subflows. Shares are of the flows in each column.
-
-| trait | subflows_0 | subflows_non_zero |
-|---|---|---|
-| flows | 2,044,874 | 55,069 |
-| lasting at least 119 s | 0.0044 | 0.0057 |
-| with an idle period | 0.2232 | 0.1918 |
-| with a gap above 1 s | 0.2836 | 0.2485 |
-| with every gap above 1 s | 0.0008 | 0.1030 |
-| TCP | 0.5170 | 0.7559 |
-| with a FIN | 0.3745 | 0.0734 |
-| with a RST | 0.2985 | 0.0042 |
-| with forward bulks | 0.0389 | 0.1335 |
-| attacks | 0.2319 | 0.5677 |
-| with subflow_fwd_packets equal to 1 | 0.0000 | 1.0000 |
-| median packets | 4.0000 | 2.0000 |
-| median duration (s) | 0.0634 | 0.0000 |
 
 ## Attack families (A9, A10)
 
@@ -110,3 +84,19 @@ Effective attack flows only (Attempted flows excluded). Sources and destinations
 | port_scan | 230,833 | 172.16.0.1 (69.3%), 192.168.10.8 (30.7%) | 192.168.10.50 (70.9%), 192.168.10.5 (5.2%), 192.168.10.14 (3.5%) | 617.0000 | 0.0000 | 0.0046 | 1.0000 | 0.0000 | 107.2538 |
 | botnet | 736 | 192.168.10.15 (29.9%), 192.168.10.9 (20.5%), 192.168.10.14 (18.9%) | 205.174.165.73 (100.0%) | 23360.0000 | 0.0707 | 1.0000 | 1.0000 | 0.0730 | 0.7161 |
 | web_attack | 104 | 172.16.0.1 (100.0%) | 192.168.10.50 (100.0%) | 602.0000 | 0.0000 | 1.0000 | 1.0000 | 2.5423 | 70.2045 |
+
+## Reach of the perturbations (section 6)
+
+Share of flows that each perturbation may touch under the eligibility rules, per family; benign includes Attempted flows. Padding needs a known number of forward data packets: `padding_count_ambiguous` is the share where the uncounted first packet might carry payload, `known_only_by_a13` the share whose count is known only through assumption A13, and `a13_contradicted` the share of flows whose sizes contradict A13.
+
+| family | flows | padding_count_known | padding_count_ambiguous | known_only_by_a13 | padding_8_bytes | padding_256_bytes | dilation_1_25 | dilation_2 | dilation_10 | either_at_2_or_256 | a13_contradicted |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| benign | 1,594,545 | 0.9239 | 0.0280 | 0.2927 | 0.8993 | 0.8867 | 0.7152 | 0.7083 | 0.6731 | 0.9095 | 0.0000 |
+| botnet | 736 | 1.0000 | 0.0000 | 1.0000 | 0.9293 | 0.9293 | 1.0000 | 1.0000 | 0.9986 | 1.0000 | 0.0000 |
+| brute_force | 6,933 | 0.9999 | 0.0001 | 0.9999 | 0.9999 | 0.9996 | 0.9970 | 0.2925 | 0.0000 | 0.9997 | 0.0000 |
+| ddos | 95,144 | 1.0000 | 0.0000 | 1.0000 | 1.0000 | 1.0000 | 0.3319 | 0.2198 | 0.0194 | 1.0000 | 0.0000 |
+| dos | 171,634 | 1.0000 | 0.0000 | 0.9877 | 1.0000 | 1.0000 | 0.8617 | 0.8608 | 0.7795 | 1.0000 | 0.0000 |
+| heartbleed | 11 | 0.0909 | 0.9091 | 0.0909 | 0.0909 | 0.0909 | 0.0000 | 0.0000 | 0.0000 | 0.0909 | 0.0000 |
+| infiltration | 36 | 0.8611 | 0.1389 | 0.1667 | 0.6389 | 0.3611 | 0.0000 | 0.0000 | 0.0000 | 0.3611 | 0.0000 |
+| port_scan | 230,833 | 0.0046 | 0.0000 | 0.0036 | 0.0046 | 0.0046 | 0.9967 | 0.9966 | 0.9962 | 0.9981 | 0.0000 |
+| web_attack | 104 | 1.0000 | 0.0000 | 1.0000 | 1.0000 | 1.0000 | 0.8269 | 0.4135 | 0.0000 | 1.0000 | 0.0000 |
