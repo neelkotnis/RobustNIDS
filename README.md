@@ -15,14 +15,24 @@ false alarms and inference time.
 
 ## Findings so far
 
-- **Random splits overstate performance on CIC-IDS2017.** In a stratified random split
-  of the corrected release, 44.6% of test attack flows have an exact copy in training;
-  grouping identical flows removes this, but splitting by time alone still leaves
-  37.6% ([split summary](reports/splits/cicids2017_improved/seed42.md)).
-- **Known attack families are easy.** On a leakage-aware time-block split, tree
-  ensembles detect essentially every test attack at a 1% false-positive rate, which
-  says little about unseen attacks ([results](docs/RESULTS.md)).
-- Next: detection of attack families never seen in training, and of later traffic.
+All on the corrected CIC-IDS2017 release, at an alert threshold that flags 1% of
+benign validation traffic, across three seeds.
+
+- **Leakage controls barely change results while the attack families overlap.** In a
+  random split, about 45% of test attack flows have an exact copy in training. Yet
+  the random, duplicate-free and time-block splits all let tree ensembles detect
+  essentially every test attack: other flows from the same attack campaigns are
+  enough ([E02](docs/RESULTS.md#e02-the-same-models-under-four-evaluation-protocols-rq1)).
+- **Detection breaks on attack families the model has never seen.** Trained on
+  Monday–Tuesday and tested on Wednesday–Friday, no model detects more than 19% of
+  attacks. With one family left out of training, recall ranges from 100% (DDoS) to
+  under 1% (port scans, for three of four models), and for botnet it swings from
+  under 1% to 87% depending on the seed
+  ([E03](docs/RESULTS.md#e03-attack-families-never-seen-in-training-rq2)).
+- **Some models rank unseen attacks as less suspicious than normal traffic**, with
+  ROC-AUC far below the 0.5 of random guessing.
+- Next: how far an attacker can evade these detectors by changing flow statistics
+  within realistic constraints (Milestone 6).
 
 ## Research questions
 
