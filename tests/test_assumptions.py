@@ -167,3 +167,14 @@ def test_diagnostics_relate_zero_subflows_to_gaps_above_one_second() -> None:
     assert diagnostics["a6_share_0_when_no_gap_above_1s"] == 1.0
     assert diagnostics["a6_share_0_when_a_gap_above_1s"] == 0.0
     assert diagnostics["a6_packets_per_subflow_packet_common_values"] == "2 (100.0%)"
+
+
+def test_subflow_profile_compares_flows_with_and_without_subflows() -> None:
+    flows = _flows()  # four flows, all with forward packets
+    flows["subflow_fwd_packets"] = [0.0, 0.0, 1.0, 1.0]
+    flows.loc[[2, 3], "flow_iat_min"] = 2e6
+    table = assumptions.subflow_profile(flows)
+
+    assert table.loc["flows"].tolist() == [2, 2]
+    assert table.loc["with every gap above 1 s"].tolist() == [0.0, 1.0]
+    assert table.loc["with subflow_fwd_packets equal to 1"].tolist() == [0.0, 1.0]

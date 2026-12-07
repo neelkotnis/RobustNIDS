@@ -330,6 +330,51 @@ def diagnostics(frame: pd.DataFrame) -> dict[str, float | int | str]:
     }
 
 
+def subflow_profile(frame: pd.DataFrame) -> pd.DataFrame:
+    """Flows with zero and non-zero subflow features, compared on simple traits.
+
+    Shares are of flows in each column. Used to find what makes the exporter
+    report subflows, which decides whether time dilation can change them.
+    """
+    has_fwd = frame["total_fwd_packet"] > 0
+    flows = frame[has_fwd]
+    nonzero = flows["subflow_fwd_packets"] > 0
+    packets = flows["total_fwd_packet"] + flows["total_bwd_packets"]
+    multi = packets >= 2
+    traits = {
+        "flows": None,
+        "lasting at least 119 s": flows["flow_duration"] >= 119 * MICROSECONDS,
+        "with an idle period": flows["idle_max"] > 0,
+        "with a gap above 1 s": flows["flow_iat_max"] > MICROSECONDS,
+        "with every gap above 1 s": multi & (flows["flow_iat_min"] > MICROSECONDS),
+        "TCP": flows["protocol"] == TCP,
+        "with a FIN": flows["fin_flag_count"] > 0,
+        "with a RST": flows["rst_flag_count"] > 0,
+        "with forward bulks": flows["fwd_packet_per_bulk_avg"] > 0,
+        "attacks": flows["is_attack"],
+        "with subflow_fwd_packets equal to 1": flows["subflow_fwd_packets"] == 1,
+        "median packets": packets,
+        "median duration (s)": flows["flow_duration"] / MICROSECONDS,
+    }
+    rows = {}
+    for name, values in traits.items():
+        row = {}
+        for column, mask in (("subflows_0", ~nonzero), ("subflows_non_zero", nonzero)):
+            if values is None:
+                row[column] = int(mask.sum())
+            elif name.startswith("median"):
+                row[column] = (
+                    float(values[mask].median()) if mask.any() else float("nan")
+                )
+            else:
+                row[column] = _share(values[mask])
+        rows[name] = row
+    table = pd.DataFrame.from_dict(rows, orient="index").astype(object)
+    table.loc["flows"] = table.loc["flows"].map(int)
+    table.index.name = "trait"
+    return table
+
+
 def _top(values: pd.Series, n: int = 3) -> str:
     shares = values.value_counts(normalize=True).head(n)
     return ", ".join(f"{value} ({share:.1%})" for value, share in shares.items())
@@ -370,7 +415,7 @@ def run_checks(frame: pd.DataFrame) -> AssumptionReport:
     return AssumptionReport(
         checks=consistency_checks(frame),
         facts=exporter_facts(frame),
-        tables={"families": family_table(frame)},
+        tables={"families": family_table(frame), "subflows": subflow_profile(frame)},
         diagnostics=diagnostics(frame),
     )
 
@@ -412,6 +457,13 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "list the most frequent values with their share.",
         "",
         markdown_table(pd.Series(report.diagnostics, dtype=object).to_frame("value")),
+        "",
+        "## Subflow profile (A6)",
+        "",
+        "Flows with forward packets, split by whether the exporter reported "
+        "subflows. Shares are of the flows in each column.",
+        "",
+        markdown_table(report.tables["subflows"]),
         "",
         "## Attack families (A9, A10)",
         "",
