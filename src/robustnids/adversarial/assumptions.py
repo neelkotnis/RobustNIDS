@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from robustnids.adversarial import perturb
 from robustnids.data.audit import markdown_table
 from robustnids.data.labels import EVALUATED_FAMILIES
 
@@ -180,25 +181,33 @@ def consistency_checks(frame: pd.DataFrame) -> pd.DataFrame:
         )
     )
 
-    # A6: subflow and segment-size features follow from the totals.
-    for column, expected, checked in (
-        ("subflow_fwd_packets", n_f, has_fwd),
-        ("subflow_fwd_bytes", bytes_f, has_fwd),
-        ("subflow_bwd_packets", n_b, n_b > 0),
-        ("subflow_bwd_bytes", bytes_b, n_b > 0),
+    # A6: subflow features divide each total by the flow's packet count, rounding
+    # down; segment-size averages equal the mean packet lengths.
+    total = n_f + n_b
+    for column, amount in (
+        ("subflow_fwd_packets", n_f),
+        ("subflow_fwd_bytes", bytes_f),
+        ("subflow_bwd_packets", n_b),
+        ("subflow_bwd_bytes", bytes_b),
+    ):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            expected = np.floor(amount / total)
+        rows.append(
+            _row(
+                f"A6: {column} equals the total // all packets",
+                total > 0,
+                f[column] == expected,
+            )
+        )
+    for column, mean, checked in (
         ("fwd_segment_size_avg", f["fwd_packet_length_mean"], has_fwd),
         ("bwd_segment_size_avg", f["bwd_packet_length_mean"], n_b > 0),
     ):
-        source = (
-            "the direction's total"
-            if column.startswith("subflow")
-            else ("the direction's mean packet length")
-        )
         rows.append(
             _row(
-                f"A6: {column} equals {source}",
+                f"A6: {column} equals the mean packet length",
                 checked,
-                _close(f[column], expected, expected),
+                _close(f[column], mean, mean),
             )
         )
 
@@ -246,7 +255,6 @@ def exporter_facts(frame: pd.DataFrame) -> dict[str, float | int]:
     fwd_min = frame.loc[tcp, "fwd_packet_length_min"]
     idle = frame["idle_max"] > 0
     no_idle = ~idle & (frame["total_fwd_packet"] + frame["total_bwd_packets"] > 1)
-    new_subflow = frame["subflow_fwd_packets"] != frame["total_fwd_packet"]
     any_bulk = (frame["fwd_packet_per_bulk_avg"] > 0) | (
         frame["bwd_packet_per_bulk_avg"] > 0
     )
@@ -273,13 +281,6 @@ def exporter_facts(frame: pd.DataFrame) -> dict[str, float | int]:
         "a7_of_which_active_max_is_0": int(
             (frame.loc[no_idle, "active_max"] == 0).sum()
         ),
-        "a7_flows_with_several_subflows": int(new_subflow.sum()),
-        "a7_smallest_largest_gap_with_several_subflows_s": smallest(
-            frame.loc[new_subflow, "flow_iat_max"] / MICROSECONDS
-        ),
-        "a7_largest_gap_with_one_subflow_s": largest(
-            frame.loc[~new_subflow, "flow_iat_max"] / MICROSECONDS
-        ),
         "a7_flows_with_bulks": int(any_bulk.sum()),
         # A8: the flow timeout bounds flow duration.
         "a8_longest_flow_s": float(duration_s.max()),
@@ -297,21 +298,15 @@ def _common_values(values: pd.Series, n: int = 4) -> str:
 
 
 def diagnostics(frame: pd.DataFrame) -> dict[str, float | int | str]:
-    """Measurements that explain how A3, A4, A6 and the bulk threshold behave.
+    """Measurements that explain A3 and A4, and bound the bulk threshold (A7).
 
-    Hypotheses under test: ``fwd_act_data_pkts`` omits the flow's first packet,
-    and subflow features divide the totals by a count of gaps above 1 second.
+    Hypothesis under test: ``fwd_act_data_pkts`` omits the flow's first packet.
     """
     n_f = frame["total_fwd_packet"]
     bytes_f = frame["total_length_of_fwd_packet"]
     active = frame["fwd_act_data_pkts"]
     all_data = (n_f > 0) & (frame["fwd_packet_length_min"] > 0)
     no_active = (bytes_f > 0) & (active == 0)
-    short_gaps = frame["flow_iat_max"] <= MICROSECONDS
-    has_fwd = n_f > 0
-    sub_packets = frame["subflow_fwd_packets"]
-    nonzero = has_fwd & (sub_packets > 0)
-    ratio = n_f[nonzero] / sub_packets[nonzero]
     bulk = (frame["fwd_packet_per_bulk_avg"] > 0) | (
         frame["bwd_packet_per_bulk_avg"] > 0
     )
@@ -332,15 +327,6 @@ def diagnostics(frame: pd.DataFrame) -> dict[str, float | int | str]:
         "a3_flows_with_act_but_no_forward_bytes": int(
             ((active > 0) & (bytes_f == 0)).sum()
         ),
-        "a6_share_subflow_fwd_packets_0": _share(sub_packets[has_fwd] == 0),
-        "a6_share_0_when_no_gap_above_1s": _share(
-            sub_packets[has_fwd & short_gaps] == 0
-        ),
-        "a6_share_0_when_a_gap_above_1s": _share(
-            sub_packets[has_fwd & ~short_gaps] == 0
-        ),
-        "a6_packets_per_subflow_packet_common_values": _common_values(ratio),
-        "a6_share_ratio_is_whole_number": _share(np.isclose(ratio, np.round(ratio))),
         "a7_flows_with_bulks_and_no_gap_below_1s": int(
             (bulk & (frame["flow_iat_min"] > MICROSECONDS)).sum()
         ),
@@ -350,51 +336,6 @@ def diagnostics(frame: pd.DataFrame) -> dict[str, float | int | str]:
         if bulk.any()
         else float("nan"),
     }
-
-
-def subflow_profile(frame: pd.DataFrame) -> pd.DataFrame:
-    """Flows with zero and non-zero subflow features, compared on simple traits.
-
-    Shares are of flows in each column. Used to find what makes the exporter
-    report subflows, which decides whether time dilation can change them.
-    """
-    has_fwd = frame["total_fwd_packet"] > 0
-    flows = frame[has_fwd]
-    nonzero = flows["subflow_fwd_packets"] > 0
-    packets = flows["total_fwd_packet"] + flows["total_bwd_packets"]
-    multi = packets >= 2
-    traits = {
-        "flows": None,
-        "lasting at least 119 s": flows["flow_duration"] >= 119 * MICROSECONDS,
-        "with an idle period": flows["idle_max"] > 0,
-        "with a gap above 1 s": flows["flow_iat_max"] > MICROSECONDS,
-        "with every gap above 1 s": multi & (flows["flow_iat_min"] > MICROSECONDS),
-        "TCP": flows["protocol"] == TCP,
-        "with a FIN": flows["fin_flag_count"] > 0,
-        "with a RST": flows["rst_flag_count"] > 0,
-        "with forward bulks": flows["fwd_packet_per_bulk_avg"] > 0,
-        "attacks": flows["is_attack"],
-        "with subflow_fwd_packets equal to 1": flows["subflow_fwd_packets"] == 1,
-        "median packets": packets,
-        "median duration (s)": flows["flow_duration"] / MICROSECONDS,
-    }
-    rows = {}
-    for name, values in traits.items():
-        row = {}
-        for column, mask in (("subflows_0", ~nonzero), ("subflows_non_zero", nonzero)):
-            if values is None:
-                row[column] = int(mask.sum())
-            elif name.startswith("median"):
-                row[column] = (
-                    float(values[mask].median()) if mask.any() else float("nan")
-                )
-            else:
-                row[column] = _share(values[mask])
-        rows[name] = row
-    table = pd.DataFrame.from_dict(rows, orient="index").astype(object)
-    table.loc["flows"] = table.loc["flows"].map(int)
-    table.index.name = "trait"
-    return table
 
 
 def _top(values: pd.Series, n: int = 3) -> str:
@@ -437,7 +378,10 @@ def run_checks(frame: pd.DataFrame) -> AssumptionReport:
     return AssumptionReport(
         checks=consistency_checks(frame),
         facts=exporter_facts(frame),
-        tables={"families": family_table(frame), "subflows": subflow_profile(frame)},
+        tables={
+            "families": family_table(frame),
+            "reach": perturb.reach(frame),
+        },
         diagnostics=diagnostics(frame),
     )
 
@@ -463,29 +407,21 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "## Exporter facts (A1, A7, A8)",
         "",
         "Durations in seconds. A1: payload-based lengths give TCP flows zero-length "
-        "packets; whole-packet lengths would not. A7: a gap longer than a threshold "
-        "starts an idle period or a new subflow, so each threshold lies between the "
-        "largest gap in flows that never crossed it and the smallest gap (or idle "
-        "period) in flows that did. A8: the longest flow bounds the flow timeout "
-        "from below.",
+        "packets; whole-packet lengths would not. A7: a gap longer than the "
+        "activity timeout starts an idle period, so the timeout lies between the "
+        "largest gap in flows without one and the smallest idle period. A8: the "
+        "longest flow bounds the flow timeout from below.",
         "",
         markdown_table(facts),
         "",
-        "## Diagnostics (A3, A4, A6, A7)",
+        "## Diagnostics (A3, A4, A7)",
         "",
-        "Tests of two explanations: `fwd_act_data_pkts` leaves out the flow's first "
-        "packet, and subflow features divide the totals by a count of gaps longer "
-        "than 1 second. Shares are of the flows named in each row; common values "
-        "list the most frequent values with their share.",
+        "Test of the explanation that `fwd_act_data_pkts` leaves out the flow's "
+        "first packet, and a lower bound on the bulk threshold. Shares are of the "
+        "flows named in each row; common values list the most frequent values with "
+        "their share.",
         "",
         markdown_table(pd.Series(report.diagnostics, dtype=object).to_frame("value")),
-        "",
-        "## Subflow profile (A6)",
-        "",
-        "Flows with forward packets, split by whether the exporter reported "
-        "subflows. Shares are of the flows in each column.",
-        "",
-        markdown_table(report.tables["subflows"]),
         "",
         "## Attack families (A9, A10)",
         "",
@@ -494,6 +430,16 @@ def render_markdown(report: AssumptionReport, source_sha256: str) -> str:
         "Payload sizes in bytes.",
         "",
         markdown_table(report.tables["families"]),
+        "",
+        "## Reach of the perturbations (section 6)",
+        "",
+        "Share of flows that each perturbation may touch under the eligibility "
+        "rules, per family; benign includes Attempted flows. Padding needs a known "
+        "number of forward data packets: `padding_count_ambiguous` is the share "
+        "where the uncounted first packet might carry payload, and "
+        "`ambiguous_tcp_with_syn` the part of those that are TCP flows with a SYN.",
+        "",
+        markdown_table(report.tables["reach"]),
     ]
     return "\n".join(lines) + "\n"
 

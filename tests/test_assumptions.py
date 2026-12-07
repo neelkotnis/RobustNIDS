@@ -70,9 +70,9 @@ def test_a5_detects_a_variance_that_is_not_pooled_over_both_directions() -> None
     )
 
 
-def test_a6_detects_subflow_bytes_that_differ_from_the_total() -> None:
+def test_a6_detects_subflow_bytes_that_do_not_follow_the_packet_count() -> None:
     flows = _flows()
-    flows.loc[3, "subflow_fwd_bytes"] = flows.loc[3, "subflow_fwd_bytes"] / 2
+    flows.loc[3, "subflow_fwd_bytes"] += 1
     assert (
         _share(assumptions.consistency_checks(flows), "A6: subflow_fwd_bytes") < 1
     ).all()
@@ -89,9 +89,8 @@ def test_a11_checks_only_flows_with_bulks() -> None:
 
 def test_exporter_facts_bound_the_timing_thresholds() -> None:
     flows = _flows()
-    # UPLOAD becomes a flow with one idle period and a second subflow.
+    # UPLOAD becomes a flow with one idle period.
     flows.loc[3, ["idle_max", "idle_min", "flow_iat_max"]] = [6e6, 6e6, 6e6]
-    flows.loc[3, "subflow_fwd_packets"] = 1.5
     facts = assumptions.exporter_facts(flows)
 
     assert facts["a1_tcp_flows_with_zero_length_forward_packet"] == 2
@@ -99,10 +98,6 @@ def test_exporter_facts_bound_the_timing_thresholds() -> None:
     assert facts["a7_flows_with_idle_periods"] == 1
     assert facts["a7_smallest_idle_min_s"] == pytest.approx(6.0)
     assert facts["a7_largest_gap_without_idle_s"] == pytest.approx(0.5)
-    assert facts["a7_smallest_largest_gap_with_several_subflows_s"] == pytest.approx(
-        6.0
-    )
-    assert facts["a7_largest_gap_with_one_subflow_s"] == pytest.approx(0.5)
     assert facts["a8_longest_flow_s"] == pytest.approx(0.6)
 
 
@@ -156,28 +151,6 @@ def test_diagnostics_recognise_an_exporter_that_skips_the_first_packet() -> None
     assert diagnostics["a3_of_which_act_equals_packets_minus_1"] == 1.0
     assert diagnostics["a3_flows_with_forward_bytes_but_act_0"] == 1
     assert diagnostics["a3_of_which_bytes_equal_forward_max"] == 1.0
-
-
-def test_diagnostics_relate_zero_subflows_to_gaps_above_one_second() -> None:
-    flows = _flows()
-    flows["subflow_fwd_packets"] = 0.0  # every gap in these flows is below 1 s
-    flows.loc[3, ["flow_iat_max", "subflow_fwd_packets"]] = [2e6, 1.5]
-    diagnostics = assumptions.diagnostics(flows)
-
-    assert diagnostics["a6_share_0_when_no_gap_above_1s"] == 1.0
-    assert diagnostics["a6_share_0_when_a_gap_above_1s"] == 0.0
-    assert diagnostics["a6_packets_per_subflow_packet_common_values"] == "2 (100.0%)"
-
-
-def test_subflow_profile_compares_flows_with_and_without_subflows() -> None:
-    flows = _flows()  # four flows, all with forward packets
-    flows["subflow_fwd_packets"] = [0.0, 0.0, 1.0, 1.0]
-    flows.loc[[2, 3], "flow_iat_min"] = 2e6
-    table = assumptions.subflow_profile(flows)
-
-    assert table.loc["flows"].tolist() == [2, 2]
-    assert table.loc["with every gap above 1 s"].tolist() == [0.0, 1.0]
-    assert table.loc["with subflow_fwd_packets equal to 1"].tolist() == [0.0, 1.0]
 
 
 def test_a12_checks_tcp_flow_time_against_duration() -> None:
