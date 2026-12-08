@@ -31,8 +31,14 @@ benign validation traffic, across three seeds.
   ([E03](docs/RESULTS.md#e03-attack-families-never-seen-in-training-rq2)).
 - **Some models rank unseen attacks as less suspicious than normal traffic**, with
   ROC-AUC far below the 0.5 of random guessing.
-- Next: how far an attacker can evade these detectors by changing flow statistics
-  within realistic constraints (Milestone 6).
+- **Realistic evasion fools the simpler models but not the tree ensembles.** An
+  attacker who slows a flow down (up to 10×) and pads its packets (up to 1 KB), with
+  every feature recomputed exactly as the flow exporter would, cut logistic
+  regression's detection from 97% to 49% and made the MLP miss most botnet flows,
+  while random forest and XGBoost still caught at least 99.9% of attacks
+  ([E04](docs/RESULTS.md#e04-constrained-evasion-by-slowing-and-padding-rq3)).
+- Next: defences, measured both against these attacks and on unseen attack families
+  (Milestone 7).
 
 ## Research questions
 
