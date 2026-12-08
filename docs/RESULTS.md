@@ -5,7 +5,8 @@ run record under `reports/`; regenerate rather than edit.
 
 Contents: [E01](#e01-baseline-detection-on-the-time-block-split) baseline models ·
 [E02](#e02-the-same-models-under-four-evaluation-protocols-rq1) evaluation protocols ·
-[E03](#e03-attack-families-never-seen-in-training-rq2) unseen attack families
+[E03](#e03-attack-families-never-seen-in-training-rq2) unseen attack families ·
+[E04](#e04-constrained-evasion-by-slowing-and-padding-rq3) constrained evasion
 
 ## E01: baseline detection on the time-block split
 
@@ -157,9 +158,88 @@ records were discarded, and the complete rerun reported here started from a clea
 at the same commit as E02. Commit `225e742` makes the runner ignore result files
 when checking for uncommitted changes.
 
-## Limitations of E01–E03
+## E04: constrained evasion by slowing and padding (RQ3)
+
+Source: `reports/experiments/E04/` (commit `0658ff3`; time-block split; seeds 42, 43 and
+44; 12 runs). The attacker follows [the threat model](THREAT_MODEL.md): every gap
+between packets slowed by a factor up to 10, and up to 1,024 bytes of padding per data
+packet, with every affected feature recomputed exactly and checked by the constraint
+validator (0 of the perturbed flows failed it). For each of the 68,182–88,823
+malicious test flows, all 72 grid settings were tried, and the attacker keeps the best
+one: unlimited queries to the detector's score, so these are worst cases for the
+defender. The no-attack numbers reproduce E02's time-block runs exactly, threshold for
+threshold and alert for alert.
+
+Robust recall (share of malicious flows still detected) at a 1% false-positive rate,
+mean over seeds (range):
+
+| Model | No attack | Slowed 10× | Padded 1,024 B | Full budget |
+|---|---|---|---|---|
+| Logistic regression | 0.965 (0.911–0.993) | 0.783 (0.670–0.868) | 0.679 (0.464–0.805) | 0.491 (0.227–0.668) |
+| Random forest | 1.000 | 1.000 | 1.000 | 1.000 |
+| XGBoost | 1.000 | 1.000 | 1.000 | 1.000 (0.999–1.000) |
+| MLP | 0.998 (0.994–1.000) | 0.976 (0.966–0.991) | 0.991 (0.982–0.998) | 0.968 (0.953–0.988) |
+
+At the full budget, per family, for seeds 42 / 43 / 44:
+
+| Model | Brute force | DoS | DDoS | Port scan | Botnet | Web attack |
+|---|---|---|---|---|---|---|
+| Logistic regression | 0.51 / 0.79 / 0.02 | 0.27 / 0.80 / 0.68 | 0.02 / 0.05 / 0.05 | 0.39 / 0.54 / 0.55 | 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 |
+| Random forest | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| XGBoost | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| MLP | 0.42 / 0.95 / 0.01 | 0.96 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 0.93 / 0.97 / 0.93 | 0.16 / 0.32 / 0.19 | 1.00 / 1.00 / 1.00 |
+
+What this shows:
+
+1. **The tree ensembles are not evaded at a 1% false-positive rate.** Random forest and
+   XGBoost detect at least 99.9% of attacks under the full budget in every seed; only
+   24–49 of 68,182–88,823 flows evade. At the stricter 0.1% rate, a 10× slowdown cuts
+   their port-scan detection to about 0.58–0.61 in two of three seeds, and overall
+   recall to 0.90–0.91 on average.
+2. **Logistic regression is evaded, mostly by padding.** Its recall falls from 0.965 to
+   0.491 at the full budget and to 0.216 at the 0.1% rate. Padding 1,024 bytes per data
+   packet takes DDoS from 0.998 to 0.016–0.051; the median cheapest evasion pads
+   128–512 bytes. Port scans are evaded by slowing instead: a 10× slowdown takes them
+   from 0.993 to 0.39–0.55.
+3. **The MLP looks robust on average but loses two families.** Brute force is evaded by
+   256 bytes or more of padding in a way that depends entirely on the seed: 0.42, 0.95
+   and 0.01 of flows still detected, with non-overlapping 95% Wilson intervals
+   (0.39–0.45, 0.94–0.96, 0.01–0.03), the same seed sensitivity seen in E03. Botnet
+   needs both levers: a 10× slowdown with 32–512 bytes of padding leaves 0.16–0.32
+   detected, on 25–200 test flows per seed (95% intervals 0.06–0.35, 0.25–0.38 and
+   0.13–0.27).
+4. **Each family has its own lever.** Padding evades brute force, DoS and DDoS; slowing
+   evades port scans, which have no payload to pad; botnet needs both.
+5. **One setting per family is almost as good as tuning every flow.** The best single
+   setting for a whole family leaves robust recall within a few points of the per-flow
+   attack: for logistic regression on DDoS, 1,024 bytes of padding on every flow leaves
+   0.016–0.053 detected, against 0.016–0.051 with per-flow tuning. The realistic
+   attacker, who cannot tune each connection, is nearly as effective as the idealised
+   one.
+6. **Every family is within reach.** At least one setting can perturb 99.7% or more of
+   the malicious test flows of every family, so the trees' robustness is not an
+   artefact of flows the attacker could not touch.
+
+Caveats specific to this experiment:
+
+- "Robust" means robust to these two changes. The trees may rely on features the threat
+  model keeps fixed, such as packet counts, flags, header lengths and window sizes;
+  that has not been tested yet. An attacker able to add packets or change flags is
+  outside the threat model.
+- The budget has a cost the results do not price: a 10× slowdown cuts an attack's
+  throughput to a tenth, and whether each attack still works at that pace is not
+  tested (threat model, section 10).
+- Padding depends on assumption A13, which the data supports but does not prove.
+- Botnet (25–200 test flows per seed) and web attacks (14–22) are small; logistic
+  regression detects neither even without an attack.
+- The attacker has unlimited queries; the transfer setting, in which the attacker
+  attacks a substitute model, was not run.
+
+## Limitations of E01–E04
 
 - One dataset; Milestone 8 repeats the experiments on UNSW-NB15.
+- E04 attacks the time-block split only; the interaction of evasion with unseen
+  families is part of Milestone 7.
 - Default hyperparameters, never tuned for any split (decisions 0006 and 0008).
 - Three seeds, each changing both the split and the model, so their effects cannot
   be separated.
