@@ -134,3 +134,17 @@ def test_by_day_separates_false_alarms_from_detection_per_day() -> None:
     thursday = result["thursday"]["operating_points"]["fpr_0.01"]
     assert (wednesday["false_positive_rate"], wednesday["recall"]) == (1.0, 1.0)
     assert (thursday["false_positive_rate"], thursday["recall"]) == (0.5, 0.0)
+
+
+def test_calibration_fixes_overconfident_scores() -> None:
+    rng = np.random.default_rng(0)
+    is_attack = rng.random(20_000) < 0.1
+    # Overconfident: attacks score 0.9 to 1, benign flows 0.4 to 0.95.
+    scores = np.where(
+        is_attack, rng.uniform(0.9, 1.0, 20_000), rng.uniform(0.4, 0.95, 20_000)
+    )
+    result = metrics.calibration(
+        scores[:10_000], is_attack[:10_000], scores[10_000:], is_attack[10_000:]
+    )
+    assert result["method"] == "isotonic"
+    assert result["test_brier_calibrated"] < result["test_brier_raw"] / 2

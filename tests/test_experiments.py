@@ -39,6 +39,17 @@ def test_config_with_missing_or_unknown_keys_is_rejected(tmp_path: Path) -> None
         experiment_config.load_config(path)
 
 
+def test_config_defence_is_optional_and_checked(tmp_path: Path) -> None:
+    text = E01.read_text(encoding="utf-8")
+    assert experiment_config.load_config(_write(tmp_path, text)).defence == "none"
+
+    path = _write(tmp_path, text + 'defence = "augmentation"\n')
+    assert experiment_config.load_config(path).defence == "augmentation"
+
+    with pytest.raises(experiment_config.ConfigError, match="Unknown defence"):
+        experiment_config.load_config(_write(tmp_path, text + 'defence = "magic"\n'))
+
+
 def test_config_with_unknown_model_is_rejected(tmp_path: Path) -> None:
     text = E01.read_text(encoding="utf-8").replace('"logreg",', '"svm",')
 
@@ -153,6 +164,30 @@ def test_thresholds_do_not_depend_on_test_data(capture_and_loader) -> None:
     assert original["thresholds"] == changed["thresholds"]
     assert original["validation"] == changed["validation"]
     assert original["test"] != changed["test"]
+
+
+def test_extra_training_flows_change_only_the_training_data(capture_and_loader) -> None:
+    flows, load_split = capture_and_loader
+    split = load_split("time_block", 1)
+    config = _small_config()
+    training_attacks = flows[(split.partition == splits.TRAIN) & flows["is_attack"]]
+    extra = training_attacks.assign(flow_duration=training_attacks["flow_duration"] * 3)
+
+    plain, _ = runner.train_and_evaluate(config, "numpy_logreg", 1, flows, split)
+    record, _ = runner.train_and_evaluate(
+        config, "numpy_logreg", 1, flows, split, extra_training=extra
+    )
+
+    assert plain["partition_sizes"]["extra_training"] == 0
+    assert record["partition_sizes"] == {
+        **plain["partition_sizes"],
+        "extra_training": len(extra),
+    }
+    assert (
+        record["test"]["all"]["ranking"]["flows"]
+        == (plain["test"]["all"]["ranking"]["flows"])
+    )
+    assert record["thresholds"] != plain["thresholds"]  # a different model
 
 
 @pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")
