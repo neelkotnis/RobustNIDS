@@ -10,10 +10,13 @@ the data the experiments are built on.
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from conftest import read_json
 from robustnids import provenance, splits
+from robustnids.adversarial import perturb
+from robustnids.adversarial.constraints import satisfies_constraints
 from robustnids.data import audit, ingest, labels
 from robustnids.data import cicids2017 as schema
 
@@ -151,3 +154,37 @@ def test_grouping_by_vector_removes_the_random_split_memorisation(flows, built) 
 
     assert attacks_seen("random") > 0.3  # the audit measured 44% at 80/20
     assert attacks_seen("duplicate_grouped") == 0.0
+
+
+def test_size_recomputation_reproduces_every_recorded_feature(flows) -> None:
+    """Padding by 0 bytes recomputes every size feature from its components."""
+    known = perturb.padding_allowed(flows, 0.0)
+    original = flows.loc[known]
+    recomputed = perturb._pad(original, 0.0)  # recompute only; nothing is added
+
+    mismatched = {}
+    for column in schema.FLOW_FEATURE_COLUMNS:
+        new = recomputed[column].to_numpy(dtype=float)
+        old = original[column].to_numpy(dtype=float)
+        if column.endswith("packet_length_std"):
+            # Recomputed through sums of squares: compare variances, with rounding
+            # relative to the squared mean, as in the A5 check.
+            mean = original[column.replace("_std", "_mean")].to_numpy(dtype=float)
+            same = np.abs(new**2 - old**2) <= 1e-6 * old**2 + 1e-9 * mean**2 + 1e-9
+        else:
+            same = (new == old) | np.isclose(new, old, rtol=1e-6, atol=1e-9)
+        if not same.all():
+            mismatched[column] = int((~same).sum())
+    assert known.sum() > 500_000
+    assert not mismatched, mismatched
+
+
+def test_perturbable_flows_satisfy_the_validator_before_and_after(flows) -> None:
+    attacks = flows[flows["is_attack"]]
+    benign = flows[~flows["is_attack"]].sample(200_000, random_state=0)
+    subset = pd.concat([attacks, benign])
+    perturbed, applied = perturb.apply(subset, perturb.Perturbation(1.5, 64))
+
+    assert applied.any()
+    assert satisfies_constraints(subset.loc[applied]).all()
+    assert satisfies_constraints(perturbed.loc[applied]).all()

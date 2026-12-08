@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from robustnids import __version__, provenance, splits
+from robustnids.adversarial import assumptions, attack
 from robustnids.data import audit, ingest, labels
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
@@ -28,6 +29,7 @@ DEFAULT_AUDIT_DIR = Path("reports/data_audit") / DATASET_NAME
 DEFAULT_SPLITS_DIR = Path("data/splits") / DATASET_NAME
 DEFAULT_SPLITS_REPORT_DIR = Path("reports/splits") / DATASET_NAME
 DEFAULT_EXPERIMENTS_DIR = Path("reports/experiments")
+DEFAULT_ASSUMPTIONS_DIR = Path("reports/adversarial/assumptions") / DATASET_NAME
 
 
 def _record(args: argparse.Namespace) -> int:
@@ -122,7 +124,8 @@ def _make_splits(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _run_experiment(args: argparse.Namespace) -> int:
+def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
+    """Run a configured experiment; ``analysis`` may replace the run and summary."""
     config = experiment_config.load_config(args.config)
     summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
     source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
@@ -136,9 +139,26 @@ def _run_experiment(args: argparse.Namespace) -> int:
 
     out_dir = args.out_dir / config.id
     runner.run_experiment(
-        config, frame, load_split, source_sha256, out_dir, args.resume
+        config, frame, load_split, source_sha256, out_dir, args.resume, **analysis
     )
     logger.info("Wrote %s", out_dir / "summary.md")
+    return EXIT_OK
+
+
+def _run_attack(args: argparse.Namespace) -> int:
+    return _run_experiment(args, run=attack.run_attack, render=attack.render_summary)
+
+
+def _check_assumptions(args: argparse.Namespace) -> int:
+    summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
+    source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
+        "source_sha256"
+    ]
+    frame = labels.add_targets(ingest.load_processed(args.processed_dir))
+    logger.info("Loaded %d flows", len(frame))
+    report = assumptions.run_checks(frame)
+    assumptions.write_report(report, source_sha256, args.report_dir)
+    logger.info("Wrote %s", args.report_dir / "report.md")
     return EXIT_OK
 
 
@@ -223,6 +243,33 @@ def _build_parser() -> argparse.ArgumentParser:
         help="reuse runs already recorded by the same clean commit",
     )
     run.set_defaults(handler=_run_experiment)
+
+    adversarial = commands.add_parser(
+        "adversarial", help="constrained evasion attacks (docs/THREAT_MODEL.md)"
+    )
+    adversarial_commands = adversarial.add_subparsers(dest="action", required=True)
+    check = adversarial_commands.add_parser(
+        "check-assumptions",
+        help="measure the threat model's assumptions about the flow exporter",
+    )
+    check.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    check.add_argument("--report-dir", type=Path, default=DEFAULT_ASSUMPTIONS_DIR)
+    check.set_defaults(handler=_check_assumptions)
+
+    run_attack = adversarial_commands.add_parser(
+        "attack",
+        help="train each model, then attack its test attacks within the budget grid",
+    )
+    run_attack.add_argument("config", type=Path)
+    run_attack.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    run_attack.add_argument("--splits-dir", type=Path, default=DEFAULT_SPLITS_DIR)
+    run_attack.add_argument("--out-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
+    run_attack.add_argument(
+        "--resume",
+        action="store_true",
+        help="reuse runs already recorded by the same clean commit",
+    )
+    run_attack.set_defaults(handler=_run_attack)
 
     return parser
 

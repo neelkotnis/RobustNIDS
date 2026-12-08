@@ -31,8 +31,14 @@ benign validation traffic, across three seeds.
   ([E03](docs/RESULTS.md#e03-attack-families-never-seen-in-training-rq2)).
 - **Some models rank unseen attacks as less suspicious than normal traffic**, with
   ROC-AUC far below the 0.5 of random guessing.
-- Next: how far an attacker can evade these detectors by changing flow statistics
-  within realistic constraints (Milestone 6).
+- **Realistic evasion fools the simpler models but not the tree ensembles.** An
+  attacker who slows a flow down (up to 10×) and pads its packets (up to 1 KB), with
+  every feature recomputed exactly as the flow exporter would, cut logistic
+  regression's detection from 97% to 49% and made the MLP miss most botnet flows,
+  while random forest and XGBoost still caught at least 99.9% of attacks
+  ([E04](docs/RESULTS.md#e04-constrained-evasion-by-slowing-and-padding-rq3)).
+- Next: defences, measured both against these attacks and on unseen attack families
+  (Milestone 7).
 
 ## Research questions
 
@@ -119,8 +125,35 @@ modified, and are not redistributed in this repository. See
    seed and the model's randomness. Long experiments can be continued after an
    interruption with `--resume`, which reuses only records from the same clean commit.
 
-Tests in `tests/test_real_data.py` re-check the real data and every split's guarantees
-whenever the processed dataset is present, and are skipped elsewhere.
+## Adversarial evaluation
+
+What the attacker can and cannot change is fixed in the
+[threat model](docs/THREAT_MODEL.md): slowing a malicious flow down (every gap between
+packets multiplied by a factor) and padding its data packets, in physical units, with
+every affected feature recomputed exactly. A flow is perturbed only where that
+recomputation is provably exact; elsewhere it is left unchanged and counted as out of
+reach.
+
+6. **Check the threat model's assumptions** about how the flow exporter computed the
+   features. Writes a report to `reports/adversarial/assumptions/cicids2017_improved/`
+   with every relationship the perturbations rely on, measured on the real flows, and
+   the share of each attack family that each perturbation can reach:
+
+   ```bash
+   uv run python -m robustnids adversarial check-assumptions
+   ```
+
+7. **Run the evasion attacks.** Trains each model as in step 5, then searches every
+   slowdown and padding combination on the budget grid for each malicious test flow,
+   and reports how many flows are still detected under each budget:
+
+   ```bash
+   uv run python -m robustnids adversarial attack configs/experiments/E04_constrained_evasion.toml
+   ```
+
+Tests in `tests/test_real_data.py` re-check the real data, every split's guarantees and
+the exactness of the perturbations whenever the processed dataset is present, and are
+skipped elsewhere.
 
 ## Repository layout
 
@@ -131,13 +164,6 @@ docs/             Research brief, roadmap, literature and decision records
 data/             Local datasets (ignored by Git) and committed provenance manifests
 reports/          Generated reports, such as the data quality audit
 ```
-
-## How this project is built
-
-The research direction, methodology decisions and reviews are mine. The code is written
-with AI assistance (Anthropic's Claude) under my direction: each change is specified,
-reviewed, tested and committed by me in small steps. Architectural decisions and their
-reasoning are recorded in [docs/decisions/](docs/decisions/).
 
 ## Licence and citation
 

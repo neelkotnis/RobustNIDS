@@ -10,7 +10,7 @@ not when code merely exists.
 | M3 Preprocessing, feature sets and splits | Complete (explain-back pending) |
 | M4 Baseline models | Complete (explain-back pending) |
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Complete (explain-back pending) |
-| M6 Adversarial robustness (RQ3) | Not started |
+| M6 Adversarial robustness (RQ3) | Complete (explain-back pending) |
 | M7 Defences (RQ4, RQ5) | Not started |
 | M8 UNSW-NB15 replication | Not started |
 | M9 Inference API and dashboard | Not started |
@@ -78,10 +78,14 @@ not when code merely exists.
 
 ## M6 Adversarial robustness
 
-- `docs/THREAT_MODEL.md` is reviewed before any attack code is written.
-- Every adversarial sample passes the constraint validator, checked by property-based
-  tests.
-- Robustness is reported against perturbation budget, per model and per attack family.
+- [x] `docs/THREAT_MODEL.md` is reviewed before any attack code is written.
+- [x] The threat model's assumptions about the flow exporter (A1–A13) are checked on
+  the real data, and the threat model is revised where they fail.
+- [x] Every adversarial sample passes the constraint validator, checked by
+  property-based tests.
+- [x] Robustness is reported against perturbation budget, per model and per attack
+  family (E04).
+- [ ] Explain-back review of the threat model and the E04 findings.
 
 ## M7 Defences
 
