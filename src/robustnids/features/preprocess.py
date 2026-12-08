@@ -15,6 +15,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
+from robustnids.adversarial.perturb import INVARIANT_COLUMNS
 from robustnids.data.cicids2017 import FLOW_FEATURE_COLUMNS
 
 # Header lengths below zero are a known flow-exporter defect (audit, section 7).
@@ -27,6 +28,9 @@ FEATURE_SETS: dict[str, tuple[str, ...]] = {
     "behavioural": FLOW_FEATURE_COLUMNS,
     # Adds the destination service, so a model may also learn which ports are attacked.
     "service_aware": FLOW_FEATURE_COLUMNS + SERVICE_COLUMNS,
+    # Only the flow statistics the threat model's attacker cannot change
+    # (docs/DEFENCES.md, D3: feature hardening).
+    "invariant": INVARIANT_COLUMNS,
 }
 
 # Ports seen in fewer than this share of training flows are grouped together.

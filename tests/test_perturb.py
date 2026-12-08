@@ -336,3 +336,37 @@ def test_reach_reports_the_share_of_each_family_a_perturbation_can_touch() -> No
     assert table.loc["dos", "known_only_by_a13"] == 0.0  # no SYN flag recorded
     assert table.loc["port_scan", "padding_8_bytes"] == 0.0
     assert table.loc["port_scan", "dilation_2"] == 1.0
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    packets=packet_lists(), dilation=st.floats(1.0, 10.0), padding=st.integers(0, 1460)
+)
+def test_no_allowed_perturbation_changes_an_invariant_feature(
+    packets, dilation, padding
+) -> None:
+    frame = _frame(packets)
+    frame["syn_flag_count"] = 1.0  # let A13 make TCP flows paddable
+    perturbed, _ = perturb.apply(frame, Perturbation(dilation, padding))
+    invariant = list(perturb.INVARIANT_COLUMNS)
+    pd.testing.assert_frame_equal(perturbed[invariant], frame[invariant])
+
+
+@settings(max_examples=200, deadline=None)
+@given(packets=paddable_packet_lists(), padding=st.integers(1, 200))
+def test_padding_and_dilation_change_only_their_declared_features(
+    packets, padding
+) -> None:
+    frame = _frame(packets)
+    padded = perturb._pad(frame, padding)
+    dilated = perturb._dilate(frame, 2.0)
+    for result, declared in (
+        (padded, set(perturb.SIZE_COLUMNS)),
+        (dilated, {*perturb.TIME_COLUMNS, *perturb.RATE_COLUMNS}),
+    ):
+        changed = {
+            column
+            for column in schema.FLOW_FEATURE_COLUMNS
+            if not np.allclose(result[column], frame[column], equal_nan=True)
+        }
+        assert changed <= declared

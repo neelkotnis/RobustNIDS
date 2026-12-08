@@ -94,3 +94,13 @@ def test_behavioural_set_excludes_identifiers_and_service_fields() -> None:
 def test_unknown_feature_set_is_rejected() -> None:
     with pytest.raises(ValueError, match="Unknown feature set"):
         preprocess.build_preprocessor("everything", scaled=True)
+
+
+def test_invariant_set_keeps_only_features_the_attacker_cannot_change() -> None:
+    from robustnids.adversarial import perturb
+
+    columns = set(preprocess.feature_columns("invariant"))
+    changeable = {*perturb.TIME_COLUMNS, *perturb.RATE_COLUMNS, *perturb.SIZE_COLUMNS}
+    assert columns
+    assert not columns & changeable
+    assert columns | changeable == set(preprocess.feature_columns("behavioural"))
