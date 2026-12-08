@@ -151,6 +151,15 @@ reach.
    uv run python -m robustnids adversarial attack configs/experiments/E04_constrained_evasion.toml
    ```
 
+8. **Evaluate the defences** in [docs/DEFENCES.md](docs/DEFENCES.md). Each `E05`
+   configuration trains the models with one defence and attacks them again; each `E06`
+   configuration evaluates the same defence on unseen attack families and later days:
+
+   ```bash
+   uv run python -m robustnids adversarial attack configs/experiments/E05d_adversarial_training.toml
+   uv run python -m robustnids experiment run configs/experiments/E06d_adversarial_training.toml --resume
+   ```
+
 Tests in `tests/test_real_data.py` re-check the real data, every split's guarantees and
 the exactness of the perturbations whenever the processed dataset is present, and are
 skipped elsewhere.

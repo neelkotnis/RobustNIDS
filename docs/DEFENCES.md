@@ -1,6 +1,6 @@
 # Defences and their evaluation (Milestone 7, RQ4 and RQ5)
 
-**Status:** Accepted (8 December 2026), with the decisions in section 7.
+**Status:** Accepted (8 December 2026), with the decisions in section 8.
 
 RQ4 asks which defences improve robustness and whether they also help on unseen attack
 families. RQ5 asks what they cost. The headline hypothesis, to test rather than assume:
@@ -107,14 +107,44 @@ it can be reduced (decision 4).
 - **RQ5:** one table per model with clean, adversarial, unseen-family and temporal
   recall alongside the costs, so the trade-offs are visible together.
 
-## 6. Out of scope
+## 6. Implementation notes
+
+How the design above is carried out in code (`src/robustnids/adversarial/defences.py`):
+
+- **Same flows for D1 and D2.** The 20,000-per-family cap applies to both defences,
+  with the same sample for a given seed, so D1 and D2 differ only in how each flow's
+  perturbation is chosen. Flows that no grid pair may perturb are skipped and counted.
+- **D1 choice.** For each sampled flow, the allowed non-identity pair that the base
+  model scores lowest; ties go to the cheaper pair. One consequence to keep in mind
+  when reading the results: for a model whose score moves monotonically with the
+  perturbed features, such as logistic regression, the worst case is usually the
+  largest budget, so D1 adds flows at the corner of the grid only.
+- **Weights.** Training still balances benign and attack flows; the added flows share
+  the attack half of the weight with the original attacks.
+- **D4 without a second model.** Isotonic calibration is monotone, so thresholds on
+  calibrated and raw scores flag the same flows. The review bands are therefore the
+  frozen thresholds at FPR 0.02 and 0.06 (alert at 0.01, plus 1% or 5% of benign
+  traffic to review), and calibration is reported as the test Brier score before and
+  after. Robust recall at a review threshold counts flows that are alerted or sent to
+  review when the attacker minimises the score, so an attacker who knows about the
+  review band is assumed.
+- **Records.** Every run records what its defence did: flows sampled per family,
+  flows added, flows out of reach, validator rejections and the chosen pairs, with the
+  time spent preparing them. D1 records also hold the base model's test recall, which
+  must match the baseline run with the same seed.
+- **Configurations.** E05a–d and E06a–d are the baseline (needed for D4 and the paired
+  differences), D3 (`feature_set = "invariant"`), D2 and D1. E06a adds the baseline
+  with review thresholds on the E06 splits, a few hours beyond the estimate in
+  section 4.
+
+## 7. Out of scope
 
 - Defences against attackers outside the threat model (adding packets, changing flags).
 - Certified robustness, and adversarial training with several rounds.
 - Tuning hyperparameters for the defended models; they keep the baseline
   configurations so that differences come from the defence.
 
-## 7. Decisions at review
+## 8. Decisions at review
 
 1. All four defences are run; D2 makes D1's result interpretable at little cost.
 2. D1's training-set attack is capped at 20,000 flows per family.

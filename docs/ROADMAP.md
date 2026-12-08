@@ -90,7 +90,7 @@ not when code merely exists.
 ## M7 Defences
 
 - [x] `docs/DEFENCES.md` is reviewed before any defence code is written.
-- [ ] Adversarial training, perturbation augmentation, calibration with abstention, and
+- [x] Adversarial training, perturbation augmentation, calibration with abstention, and
   feature hardening are implemented and tested.
 - [ ] Every defence is evaluated with an adaptive re-attack (E05) and on unseen attack
   families and the day-forward split (E06).
