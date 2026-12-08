@@ -1,0 +1,25 @@
+# RQ4 and RQ5 (docs/DEFENCES.md). Adversarial training (D1):
+# training attacks augmented with the attacker's worst-case perturbation.
+# Run with `robustnids experiment run`: unseen families (as E03) and the
+# day-forward split (as E02). For augmentation and adversarial training, only
+# attacks in the training partition are perturbed, so a held-out family is
+# never seen, perturbed or not.
+id = "E06d"
+title = "Adversarial training (D1) on unseen families and later days"
+research_question = "RQ4"
+splits = [
+    "loo_brute_force",
+    "loo_dos",
+    "loo_ddos",
+    "loo_port_scan",
+    "loo_botnet",
+    "loo_web_attack",
+    "day_forward",
+]
+feature_set = "behavioural"
+defence = "adversarial_training"
+models = ["logreg", "random_forest", "xgboost", "mlp"]
+seeds = [42, 43, 44]
+# 0.01 is the alert threshold; 0.02 and 0.06 are review thresholds that send a
+# further 1% or 5% of benign traffic to review (D4); 0.001 is the strict alert.
+target_fprs = [0.01, 0.001, 0.02, 0.06]

@@ -15,7 +15,7 @@ import pytest
 
 from conftest import read_json
 from robustnids import provenance, splits
-from robustnids.adversarial import perturb
+from robustnids.adversarial import defences, perturb
 from robustnids.adversarial.constraints import satisfies_constraints
 from robustnids.data import audit, ingest, labels
 from robustnids.data import cicids2017 as schema
@@ -188,3 +188,18 @@ def test_perturbable_flows_satisfy_the_validator_before_and_after(flows) -> None
     assert applied.any()
     assert satisfies_constraints(subset.loc[applied]).all()
     assert satisfies_constraints(perturbed.loc[applied]).all()
+
+
+def test_random_augmentation_of_real_attacks_passes_the_validator(flows) -> None:
+    """Perturbation augmentation (D2) on real attacks: every added flow is valid."""
+    attacks = flows[flows["is_attack"]]
+    shuffled = attacks.sample(frac=1.0, random_state=0)
+    sample = shuffled.groupby("family", observed=True).head(2_000)
+    choices = defences.random_choices(
+        defences.allowed_pairs(sample), np.random.default_rng(0)
+    )
+    added, counts = defences.apply_choices(sample, choices)
+
+    assert counts["invalid_perturbations"] == 0
+    assert counts["added"] > 0.9 * len(sample)  # reach was >= 99.7% in every family
+    assert satisfies_constraints(added).all()

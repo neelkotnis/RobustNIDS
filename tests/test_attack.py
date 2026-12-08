@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from conftest import flow_from_packets, flows_frame
-from robustnids.adversarial import attack, perturb
+from robustnids.adversarial import attack, defences, perturb
 from robustnids.data import cicids2017 as schema
 from robustnids.experiments import config as experiment_config
 
@@ -143,7 +143,7 @@ def test_attack_experiment_writes_records_and_a_summary(tmp_path, monkeypatch) -
         load_split,
         "abc",
         out,
-        run=attack.run_attack,
+        run=defences.run_attack,
         render=attack.render_summary,
     )
 
