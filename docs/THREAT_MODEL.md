@@ -67,7 +67,7 @@ times, is exact only if the victim's processing delays scale with the attacker's
 In reality a server's processing time is roughly fixed, so real dilation would stretch
 forward gaps more than backward ones. Uniform scaling is used because it is the one
 timing change whose effect on all flow-level timing statistics can be computed exactly
-from the recorded features. Section 9 lists this as a limitation.
+from the recorded features. Section 10 lists this as a limitation.
 
 ## 5. Exact recomputation of features
 
@@ -183,11 +183,14 @@ Milestone 5.
   consistent: every identity in the data audit (rates, means, variance) and every
   relationship confirmed below (A2, A4, A5, A6, A11) holds. Every perturbed flow must
   pass it before it is scored.
-- **Property-based tests** (Hypothesis) on synthetic flows: `k = 1, p = 0` changes
-  nothing; dilation and padding commute; durations and byte totals never decrease;
-  counts, flags and backward sizes never change; every output passes the validator.
-- **Real-data test:** for every test flow, recomputing the features at `k = 1, p = 0`
-  from their components reproduces the recorded features.
+- **Property-based tests** (Hypothesis) on synthetic flows built from packets: padding,
+  dilation and both together give exactly the features a reference implementation of
+  the measured exporter computes from the perturbed packets; `k = 1, p = 0` changes
+  nothing; durations and byte totals never decrease; counts, flags and backward sizes
+  never change; every output passes the validator.
+- **Real-data tests:** for every flow whose number of data packets is known,
+  recomputing the size features with `p = 0` reproduces the recorded features; and
+  perturbed real flows pass the validator.
 
 ### Assumptions about the exporter, as measured
 

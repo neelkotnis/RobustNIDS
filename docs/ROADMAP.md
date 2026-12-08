@@ -79,7 +79,7 @@ not when code merely exists.
 ## M6 Adversarial robustness
 
 - [x] `docs/THREAT_MODEL.md` is reviewed before any attack code is written.
-- [x] The threat model's assumptions about the flow exporter (A1–A12) are checked on
+- [x] The threat model's assumptions about the flow exporter (A1–A13) are checked on
   the real data, and the threat model is revised where they fail.
 - [x] Every adversarial sample passes the constraint validator, checked by
   property-based tests.
