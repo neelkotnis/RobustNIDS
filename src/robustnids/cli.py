@@ -11,7 +11,7 @@ from pathlib import Path
 
 from robustnids import __version__, provenance, splits
 from robustnids.adversarial import assumptions, attack, comparison, defences
-from robustnids.data import audit, ingest, labels
+from robustnids.data import audit, ingest, labels, unsw_audit, unsw_nb15
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
 from robustnids.experiments import runner
@@ -23,9 +23,7 @@ EXIT_VERIFICATION_FAILED = 1
 EXIT_ERROR = 2
 
 DEFAULT_MANIFEST_DIR = Path("data/manifests")
-DEFAULT_RAW_DIR = Path("data/raw") / DATASET_NAME
 DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
-DEFAULT_AUDIT_DIR = Path("reports/data_audit") / DATASET_NAME
 DEFAULT_SPLITS_DIR = Path("data/splits") / DATASET_NAME
 DEFAULT_SPLITS_REPORT_DIR = Path("reports/splits") / DATASET_NAME
 DEFAULT_EXPERIMENTS_DIR = Path("reports/experiments")
@@ -68,7 +66,43 @@ def _verify(args: argparse.Namespace) -> int:
     return EXIT_VERIFICATION_FAILED
 
 
+DATASETS: tuple[str, ...] = (DATASET_NAME, unsw_nb15.DATASET_NAME)
+
+
+def _dataset_paths(args: argparse.Namespace) -> None:
+    """Fill in the directories a data command leaves unset, per dataset."""
+    defaults = {
+        "raw_dir": Path("data/raw") / args.dataset,
+        "manifest": DEFAULT_MANIFEST_DIR / f"{args.dataset}.json",
+        "out_dir": Path("data/processed") / args.dataset,
+        "processed_dir": Path("data/processed") / args.dataset,
+        "report_dir": Path("reports/data_audit") / args.dataset,
+    }
+    for name, default in defaults.items():
+        if getattr(args, name, default) is None:
+            setattr(args, name, default)
+
+
 def _ingest(args: argparse.Namespace) -> int:
+    _dataset_paths(args)
+    if args.dataset == unsw_nb15.DATASET_NAME:
+        summary = unsw_nb15.ingest(args.raw_dir, args.manifest, args.out_dir)
+        for item in summary["files"]:
+            logger.info(
+                "%s: %d records, start times %s to %s",
+                item["file"],
+                item["rows"],
+                item["first_stime"],
+                item["last_stime"],
+            )
+        for column, problem in summary["conversion_problems"].items():
+            logger.info(
+                "%s: %d blank, %d unparseable",
+                column,
+                problem["blank"],
+                problem["unparseable"],
+            )
+        return EXIT_OK
     summaries = ingest.ingest(args.raw_dir, args.manifest, args.out_dir)
     for item in summaries:
         logger.info(
@@ -83,6 +117,17 @@ def _ingest(args: argparse.Namespace) -> int:
 
 
 def _audit(args: argparse.Namespace) -> int:
+    _dataset_paths(args)
+    if args.dataset == unsw_nb15.DATASET_NAME:
+        summary_path = args.processed_dir / unsw_nb15.SUMMARY_FILENAME
+        ingest_summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        frame = unsw_nb15.load_processed(args.processed_dir)
+        logger.info("Loaded %d records", len(frame))
+        unsw_audit.write_report(
+            unsw_audit.run_audit(frame), ingest_summary, args.report_dir
+        )
+        logger.info("Wrote %s", args.report_dir / "report.md")
+        return EXIT_OK
     summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
     ingest_summary = json.loads(summary_path.read_text(encoding="utf-8"))
     frame = ingest.load_processed(args.processed_dir)
@@ -207,22 +252,27 @@ def _build_parser() -> argparse.ArgumentParser:
     ver.add_argument("--manifest", type=Path, required=True)
     ver.set_defaults(handler=_verify)
 
-    data = commands.add_parser("data", help="ingest and audit the primary dataset")
+    data = commands.add_parser("data", help="ingest and audit a dataset")
     data_commands = data.add_subparsers(dest="action", required=True)
+    dataset_help = "which dataset (directories default to data/*/DATASET)"
 
     ing = data_commands.add_parser(
         "ingest", help="verify provenance, then convert raw CSVs to Parquet"
     )
-    ing.add_argument("--raw-dir", type=Path, default=DEFAULT_RAW_DIR)
     ing.add_argument(
-        "--manifest", type=Path, default=DEFAULT_MANIFEST_DIR / f"{DATASET_NAME}.json"
+        "--dataset", choices=DATASETS, default=DATASET_NAME, help=dataset_help
     )
-    ing.add_argument("--out-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
+    ing.add_argument("--raw-dir", type=Path)
+    ing.add_argument("--manifest", type=Path)
+    ing.add_argument("--out-dir", type=Path)
     ing.set_defaults(handler=_ingest)
 
     aud = data_commands.add_parser("audit", help="write the data quality report")
-    aud.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
-    aud.add_argument("--report-dir", type=Path, default=DEFAULT_AUDIT_DIR)
+    aud.add_argument(
+        "--dataset", choices=DATASETS, default=DATASET_NAME, help=dataset_help
+    )
+    aud.add_argument("--processed-dir", type=Path)
+    aud.add_argument("--report-dir", type=Path)
     aud.add_argument("--seed", type=int, default=42)
     aud.set_defaults(handler=_audit)
 
