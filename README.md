@@ -106,6 +106,9 @@ modified, and are not redistributed in this repository. See
    uv run python -m robustnids data audit
    ```
 
+   Both commands take `--dataset unsw_nb15` for the second dataset (Milestone 8;
+   download steps in [data/README.md](data/README.md)).
+
 4. **Build evaluation splits.** For each seed, writes a manifest per split regime
    (random, duplicate-grouped, time-block, day-forward and one leave-one-family-out split
    per evaluated attack family) to `data/splits/cicids2017_improved/seed<k>/`, and a

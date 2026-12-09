@@ -26,6 +26,26 @@ If verification reports modified, missing or unexpected files, stop and re-downl
 rather than continuing with altered data. Ingestion runs the same check and refuses to
 proceed on a mismatch.
 
+## UNSW-NB15 (Milestone 8)
+
+From the official project page (<https://research.unsw.edu.au/projects/unsw-nb15-dataset>),
+follow the download link to the dataset's SharePoint folder and, from its CSV files,
+download these into `data/raw/unsw_nb15/`, unchanged and with nothing else beside them:
+
+- `UNSW-NB15_1.csv`, `UNSW-NB15_2.csv`, `UNSW-NB15_3.csv`, `UNSW-NB15_4.csv`
+- `UNSW-NB15_features.csv`
+- `UNSW-NB15_LIST_EVENTS.csv`
+- the ground-truth file (`UNSW-NB15_GT.csv`; some copies spell it `NUSW-NB15_GT.csv`)
+
+The dataset may be used free of charge for academic research; commercial use needs
+the authors' agreement. Then record, ingest and audit it:
+
+```bash
+uv run python -m robustnids provenance record data/raw/unsw_nb15 --dataset unsw_nb15 --source-url https://research.unsw.edu.au/projects/unsw-nb15-dataset
+uv run python -m robustnids data ingest --dataset unsw_nb15
+uv run python -m robustnids data audit --dataset unsw_nb15
+```
+
 ## Adding a new dataset
 
 After downloading, record provenance before doing anything else with the files:
