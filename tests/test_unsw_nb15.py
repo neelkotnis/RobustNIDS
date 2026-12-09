@@ -121,7 +121,7 @@ def write_raw(directory: Path, files=FILES, names=FEATURE_FILE_NAMES) -> Path:
             "Description": "y",
         }
     )
-    features.to_csv(directory / schema.FEATURES_FILE, index=False)
+    features.to_csv(directory / schema.FEATURES_FILES[0], index=False)
     for name, rows in zip(schema.DATA_FILES, files, strict=True):
         lines = [",".join(row[c] for c in schema.COLUMNS) for row in rows]
         (directory / name).write_text("\n".join(lines) + "\n", encoding="latin-1")
@@ -135,7 +135,7 @@ def write_raw(directory: Path, files=FILES, names=FEATURE_FILE_NAMES) -> Path:
 
 def test_feature_names_are_normalised_and_checked(tmp_path: Path) -> None:
     write_raw(tmp_path / "raw")
-    names = schema.read_feature_names(tmp_path / "raw" / schema.FEATURES_FILE)
+    names = schema.read_feature_names(tmp_path / "raw" / schema.FEATURES_FILES[0])
     schema.check_feature_names(names)  # "ct_src_ ltm" and "Label" normalise
 
     with pytest.raises(schema.SchemaError, match="missing=\\['dur'\\]"):
@@ -275,3 +275,15 @@ def test_cli_ingests_and_audits_unsw_nb15(tmp_path: Path) -> None:
         ],
         1.0,
     )
+
+
+def test_ingest_needs_exactly_one_features_file(tmp_path: Path) -> None:
+    directory = tmp_path / "raw"
+    write_raw(directory)
+    (directory / schema.FEATURES_FILES[0]).rename(directory / "other.csv")
+    manifest = provenance.record(
+        directory, "unsw_nb15", "https://example.org", date.today()
+    )
+    provenance.save(manifest, tmp_path / "m.json")
+    with pytest.raises(schema.SchemaError, match="exactly one of"):
+        schema.ingest(directory, tmp_path / "m.json", tmp_path / "out")

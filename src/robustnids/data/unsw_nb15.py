@@ -1,7 +1,8 @@
 """Schema and ingestion of UNSW-NB15 (Moustafa and Slay, MilCIS 2015).
 
 The four full CSV files, ``UNSW-NB15_1.csv`` to ``UNSW-NB15_4.csv``, have no
-header row; their column names come from ``UNSW-NB15_features.csv``. Ingestion
+header row; their column names come from the features file, which the official
+folder names ``NUSW-NB15_features.csv``. Ingestion
 checks those names against the schema below, so a different release fails
 loudly rather than being read with shifted columns.
 
@@ -32,7 +33,8 @@ DATASET_NAME = "unsw_nb15"
 SUMMARY_FILENAME = "ingest_summary.json"
 
 DATA_FILES: tuple[str, ...] = tuple(f"UNSW-NB15_{n}.csv" for n in range(1, 5))
-FEATURES_FILE = "UNSW-NB15_features.csv"
+# The official folder spells this file "NUSW-NB15_features.csv"; both are accepted.
+FEATURES_FILES: tuple[str, ...] = ("NUSW-NB15_features.csv", "UNSW-NB15_features.csv")
 
 # Column order of the four data files, as listed in UNSW-NB15_features.csv,
 # with names lower-cased and spaces removed.
@@ -300,11 +302,16 @@ def ingest(raw_dir: Path, manifest_path: Path, out_dir: Path) -> dict[str, objec
             f"before ingesting ({verification})"
         )
     recorded = {entry.path for entry in manifest.files}
-    missing = [name for name in (*DATA_FILES, FEATURES_FILE) if name not in recorded]
-    if missing:
-        raise SchemaError(f"The manifest does not record {missing}")
+    missing = [name for name in DATA_FILES if name not in recorded]
+    features = [name for name in FEATURES_FILES if name in recorded]
+    if missing or len(features) != 1:
+        raise SchemaError(
+            f"The manifest must record {list(DATA_FILES)} and exactly one of "
+            f"{list(FEATURES_FILES)}; missing data files: {missing}, "
+            f"features files: {features}"
+        )
 
-    check_feature_names(read_feature_names(raw_dir / FEATURES_FILE))
+    check_feature_names(read_feature_names(raw_dir / features[0]))
 
     out_dir.mkdir(parents=True, exist_ok=True)
     problems = _Problems()

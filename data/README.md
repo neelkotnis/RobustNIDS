@@ -33,9 +33,10 @@ follow the download link to the dataset's SharePoint folder and, from its CSV fi
 download these into `data/raw/unsw_nb15/`, unchanged and with nothing else beside them:
 
 - `UNSW-NB15_1.csv`, `UNSW-NB15_2.csv`, `UNSW-NB15_3.csv`, `UNSW-NB15_4.csv`
-- `UNSW-NB15_features.csv`
+- `NUSW-NB15_features.csv` (spelled `NUSW` in the official folder)
 - `UNSW-NB15_LIST_EVENTS.csv`
-- the ground-truth file (`UNSW-NB15_GT.csv`; some copies spell it `NUSW-NB15_GT.csv`)
+- `NUSW-NB15_GT.csv`, the ground truth
+- `The UNSW-NB15 description.pdf`
 
 The dataset may be used free of charge for academic research; commercial use needs
 the authors' agreement. Then record, ingest and audit it:
