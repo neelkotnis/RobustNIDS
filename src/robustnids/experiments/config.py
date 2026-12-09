@@ -11,6 +11,10 @@ Example (``configs/experiments/E01_time_block_baselines.toml``)::
     seeds = [42]
     target_fprs = [0.01, 0.001]
 
+An optional ``defence`` key selects a training-time defence from
+``docs/DEFENCES.md`` (default ``"none"``); feature hardening is the
+``invariant`` feature set rather than a defence key.
+
 Each seed selects both the split manifests built with that seed and the model's
 own randomness, so spread across seeds reflects both sources of variation.
 """
@@ -18,11 +22,13 @@ own randomness, so spread across seeds reflects both sources of variation.
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import MISSING, dataclass, fields
 from pathlib import Path
 
 from robustnids.features.preprocess import FEATURE_SETS
 from robustnids.models.registry import MODELS
+
+DEFENCES: tuple[str, ...] = ("none", "augmentation", "adversarial_training")
 
 
 class ConfigError(ValueError):
@@ -39,6 +45,7 @@ class ExperimentConfig:
     models: tuple[str, ...]
     seeds: tuple[int, ...]
     target_fprs: tuple[float, ...]
+    defence: str = "none"
 
     def __post_init__(self) -> None:
         unknown_models = sorted(set(self.models) - set(MODELS))
@@ -50,13 +57,20 @@ class ExperimentConfig:
             raise ConfigError("splits, models, seeds and target_fprs must not be empty")
         if not all(0 < fpr < 1 for fpr in self.target_fprs):
             raise ConfigError("Every target false-positive rate must be in (0, 1)")
+        if self.defence not in DEFENCES:
+            raise ConfigError(
+                f"Unknown defence {self.defence!r}; choose from {list(DEFENCES)}"
+            )
 
 
 def load_config(path: Path) -> ExperimentConfig:
     with path.open("rb") as handle:
         raw = tomllib.load(handle)
-    expected = {field.name for field in fields(ExperimentConfig)}
-    missing, unknown = expected - raw.keys(), raw.keys() - expected
+    allowed = {field.name for field in fields(ExperimentConfig)}
+    required = {
+        field.name for field in fields(ExperimentConfig) if field.default is MISSING
+    }
+    missing, unknown = required - raw.keys(), raw.keys() - allowed
     if missing or unknown:
         raise ConfigError(
             f"{path}: missing keys {sorted(missing)}, unknown keys {sorted(unknown)}"
@@ -70,4 +84,5 @@ def load_config(path: Path) -> ExperimentConfig:
         models=tuple(raw["models"]),
         seeds=tuple(int(seed) for seed in raw["seeds"]),
         target_fprs=tuple(float(fpr) for fpr in raw["target_fprs"]),
+        defence=str(raw.get("defence", "none")),
     )

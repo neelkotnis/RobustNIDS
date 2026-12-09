@@ -14,6 +14,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from robustnids.data.cicids2017 import FLOW_FEATURE_COLUMNS
+
 MICROSECONDS = 1e6
 # Largest TCP payload in one Ethernet frame (1,500-byte MTU minus 40 header bytes).
 SEGMENT_PAYLOAD_LIMIT = 1460
@@ -49,6 +51,34 @@ RATE_COLUMNS = (
     "bwd_packets_per_s",
     "fwd_bulk_rate_avg",
     "bwd_bulk_rate_avg",
+)
+
+
+# Sizes and size-derived features: recomputed by padding (section 5).
+SIZE_COLUMNS = (
+    "total_length_of_fwd_packet",
+    "fwd_packet_length_max",
+    "fwd_packet_length_min",
+    "fwd_packet_length_mean",
+    "fwd_packet_length_std",
+    "fwd_segment_size_avg",
+    "subflow_fwd_bytes",
+    "packet_length_max",
+    "packet_length_min",
+    "packet_length_mean",
+    "packet_length_std",
+    "packet_length_variance",
+    "average_packet_size",
+    "flow_bytes_per_s",
+    "fwd_bytes_per_bulk_avg",
+    "fwd_bulk_rate_avg",
+)
+# Flow features that no allowed perturbation changes: the attacker cannot touch
+# them under the threat model. Used by feature hardening (docs/DEFENCES.md, D3).
+INVARIANT_COLUMNS = tuple(
+    column
+    for column in FLOW_FEATURE_COLUMNS
+    if column not in {*TIME_COLUMNS, *RATE_COLUMNS, *SIZE_COLUMNS}
 )
 
 

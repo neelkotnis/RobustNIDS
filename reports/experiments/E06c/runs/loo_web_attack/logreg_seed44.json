@@ -1,0 +1,466 @@
+{
+  "experiment": "E06c",
+  "model": "logreg",
+  "seed": 44,
+  "split": "loo_web_attack",
+  "split_params": {
+    "seed": 44,
+    "held_out_family": "web_attack",
+    "block_minutes": 5
+  },
+  "feature_set": "behavioural",
+  "partition_sizes": {
+    "train": 1457978,
+    "extra_training": 65533,
+    "validation": 316694,
+    "test": 236495
+  },
+  "thresholds": {
+    "fpr_0.01": 0.6317903617296073,
+    "fpr_0.001": 0.9697579117826297,
+    "fpr_0.02": 0.3401559247675396,
+    "fpr_0.06": 0.07252705684158435
+  },
+  "training": {
+    "n_iter": 343.0,
+    "max_iter": 1000.0
+  },
+  "timing": {
+    "fit_seconds": 142.73751909998828,
+    "predict_ms_per_10k_flows": 35.40335313648317
+  },
+  "validation": {
+    "flows": 316694,
+    "attacks": 74052,
+    "prevalence": 0.23382823798366878,
+    "roc_auc": 0.9991972301677701,
+    "pr_auc": 0.9955079764974754,
+    "brier": 0.00910895467982641
+  },
+  "calibration": {
+    "method": "isotonic",
+    "fitted_on": "validation",
+    "test_brier_raw": 0.012654314739097838,
+    "test_brier_calibrated": 0.004961266670076712
+  },
+  "test": {
+    "all": {
+      "ranking": {
+        "flows": 236495,
+        "attacks": 104,
+        "prevalence": 0.00043975559736992323,
+        "roc_auc": 0.8690514948668813,
+        "pr_auc": 0.0016885906421199967,
+        "brier": 0.012654314739097838
+      },
+      "operating_points": {
+        "fpr_0.01": {
+          "threshold": 0.6317903617296073,
+          "true_positives": 5,
+          "false_positives": 2976,
+          "false_negatives": 99,
+          "true_negatives": 233415,
+          "recall": 0.04807692307692308,
+          "precision": 0.0016772895001677288,
+          "f1": 0.0032414910858995136,
+          "false_positive_rate": 0.012589311775829028,
+          "false_positives_per_10k_benign": 125.89311775829029,
+          "mcc": 0.006669164912071814,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 5,
+              "recall": 0.04807692307692308,
+              "recall_low": 0.020707736946876366,
+              "recall_high": 0.10764347445948261
+            }
+          }
+        },
+        "fpr_0.001": {
+          "threshold": 0.9697579117826297,
+          "true_positives": 0,
+          "false_positives": 234,
+          "false_negatives": 104,
+          "true_negatives": 236157,
+          "recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0009898854017284923,
+          "false_positives_per_10k_benign": 9.898854017284924,
+          "mcc": -0.0006601051340124629,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 0,
+              "recall": 0.0,
+              "recall_low": 0.0,
+              "recall_high": 0.03562261687512055
+            }
+          }
+        },
+        "fpr_0.02": {
+          "threshold": 0.3401559247675396,
+          "true_positives": 13,
+          "false_positives": 5164,
+          "false_negatives": 91,
+          "true_negatives": 231227,
+          "recall": 0.125,
+          "precision": 0.002511106818620823,
+          "f1": 0.004923309979170612,
+          "false_positive_rate": 0.021845163309939887,
+          "false_positives_per_10k_benign": 218.45163309939886,
+          "mcc": 0.014780119232919242,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 13,
+              "recall": 0.125,
+              "recall_low": 0.07452531797156235,
+              "recall_high": 0.20219164468477802
+            }
+          }
+        },
+        "fpr_0.06": {
+          "threshold": 0.07252705684158435,
+          "true_positives": 16,
+          "false_positives": 15018,
+          "false_negatives": 88,
+          "true_negatives": 221373,
+          "recall": 0.15384615384615385,
+          "precision": 0.0010642543567912731,
+          "f1": 0.002113885585942661,
+          "false_positive_rate": 0.06353033744939528,
+          "false_positives_per_10k_benign": 635.3033744939528,
+          "mcc": 0.007760863576846103,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 16,
+              "recall": 0.15384615384615385,
+              "recall_low": 0.09697218287895283,
+              "recall_high": 0.23538193649613065
+            }
+          }
+        }
+      }
+    },
+    "unseen_vectors": {
+      "ranking": {
+        "flows": 206635,
+        "attacks": 104,
+        "prevalence": 0.0005033029254482541,
+        "roc_auc": 0.8590690706517145,
+        "pr_auc": 0.0019256258197507662,
+        "brier": 0.009946499022326838
+      },
+      "operating_points": {
+        "fpr_0.01": {
+          "threshold": 0.6317903617296073,
+          "true_positives": 5,
+          "false_positives": 1802,
+          "false_negatives": 99,
+          "true_negatives": 204729,
+          "recall": 0.04807692307692308,
+          "precision": 0.002767017155506364,
+          "f1": 0.0052328623757195184,
+          "false_positive_rate": 0.008725082433145629,
+          "false_positives_per_10k_benign": 87.25082433145629,
+          "mcc": 0.009479831236641518,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 5,
+              "recall": 0.04807692307692308,
+              "recall_low": 0.020707736946876366,
+              "recall_high": 0.10764347445948261
+            }
+          }
+        },
+        "fpr_0.001": {
+          "threshold": 0.9697579117826297,
+          "true_positives": 0,
+          "false_positives": 204,
+          "false_negatives": 104,
+          "true_negatives": 206327,
+          "recall": 0.0,
+          "precision": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.000987745181110826,
+          "false_positives_per_10k_benign": 9.877451811108259,
+          "mcc": -0.0007054263390762018,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 0,
+              "recall": 0.0,
+              "recall_low": 0.0,
+              "recall_high": 0.03562261687512055
+            }
+          }
+        },
+        "fpr_0.02": {
+          "threshold": 0.3401559247675396,
+          "true_positives": 13,
+          "false_positives": 3975,
+          "false_negatives": 91,
+          "true_negatives": 202556,
+          "recall": 0.125,
+          "precision": 0.003259779338014042,
+          "f1": 0.00635386119257087,
+          "false_positive_rate": 0.019246505367233005,
+          "false_positives_per_10k_benign": 192.46505367233004,
+          "mcc": 0.017240758040315284,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 13,
+              "recall": 0.125,
+              "recall_low": 0.07452531797156235,
+              "recall_high": 0.20219164468477802
+            }
+          }
+        },
+        "fpr_0.06": {
+          "threshold": 0.07252705684158435,
+          "true_positives": 16,
+          "false_positives": 13522,
+          "false_negatives": 88,
+          "true_negatives": 193009,
+          "recall": 0.15384615384615385,
+          "precision": 0.0011818584724479244,
+          "f1": 0.002345697111860431,
+          "false_positive_rate": 0.06547201146559112,
+          "false_positives_per_10k_benign": 654.7201146559112,
+          "mcc": 0.008010681922269627,
+          "families": {
+            "web_attack": {
+              "flows": 104,
+              "detected": 16,
+              "recall": 0.15384615384615385,
+              "recall_low": 0.09697218287895283,
+              "recall_high": 0.23538193649613065
+            }
+          }
+        }
+      }
+    },
+    "by_day": {
+      "monday": {
+        "flows": 53911,
+        "attacks": 0,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.0057873161321437185,
+            "recall": null
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0006677672460165829,
+            "recall": null
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.012409341321808166,
+            "recall": null
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.05896755764129769,
+            "recall": null
+          }
+        }
+      },
+      "tuesday": {
+        "flows": 47468,
+        "attacks": 0,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.005624841998820258,
+            "recall": null
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0008005393106935198,
+            "recall": null
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.016052919861801636,
+            "recall": null
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.048200893233336144,
+            "recall": null
+          }
+        }
+      },
+      "wednesday": {
+        "flows": 40886,
+        "attacks": 0,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.005894438194002837,
+            "recall": null
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0007092892432617522,
+            "recall": null
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.01450374211221445,
+            "recall": null
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.07046421758058993,
+            "recall": null
+          }
+        }
+      },
+      "thursday": {
+        "flows": 39019,
+        "attacks": 104,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.02222793267377618,
+            "recall": 0.04807692307692308
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0016703070795323141,
+            "recall": 0.0
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.0345625080303225,
+            "recall": 0.125
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.07303096492355134,
+            "recall": 0.15384615384615385
+          }
+        }
+      },
+      "friday": {
+        "flows": 55211,
+        "attacks": 0,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.0233830214993389,
+            "recall": null
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0011954139573635688,
+            "recall": null
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.032511637173751606,
+            "recall": null
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.06933400952708699,
+            "recall": null
+          }
+        }
+      }
+    }
+  },
+  "defence": {
+    "name": "augmentation",
+    "flows_per_family_cap": 20000,
+    "source_flows": {
+      "dos": 20000,
+      "port_scan": 20000,
+      "ddos": 20000,
+      "brute_force": 5034,
+      "botnet": 514,
+      "infiltration": 24,
+      "heartbleed": 6
+    },
+    "unreachable": 45,
+    "invalid_perturbations": 0,
+    "added": 65533,
+    "pairs": {
+      "1.1x_0B": 3519,
+      "1.25x_0B": 3432,
+      "2x_0B": 3220,
+      "1.5x_0B": 3195,
+      "3x_0B": 3126,
+      "10x_0B": 3094,
+      "5x_0B": 2990,
+      "1x_32B": 2896,
+      "1x_128B": 2834,
+      "1x_16B": 2782,
+      "1x_256B": 2761,
+      "1x_512B": 2745,
+      "1x_8B": 2744,
+      "1x_64B": 2729,
+      "1x_1024B": 2473,
+      "1.1x_16B": 637,
+      "1.1x_32B": 624,
+      "1.1x_512B": 615,
+      "1.1x_256B": 595,
+      "1.1x_64B": 594,
+      "1.1x_8B": 589,
+      "1.1x_128B": 580,
+      "1.25x_32B": 566,
+      "1.1x_1024B": 558,
+      "1.25x_64B": 548,
+      "1.25x_256B": 548,
+      "1.25x_16B": 538,
+      "1.25x_128B": 529,
+      "1.25x_8B": 524,
+      "1.5x_8B": 520,
+      "1.25x_512B": 495,
+      "1.5x_32B": 482,
+      "1.5x_128B": 476,
+      "1.5x_512B": 471,
+      "1.5x_64B": 465,
+      "1.25x_1024B": 458,
+      "1.5x_256B": 457,
+      "1.5x_16B": 451,
+      "1.5x_1024B": 412,
+      "2x_128B": 358,
+      "2x_512B": 356,
+      "2x_32B": 343,
+      "2x_64B": 342,
+      "2x_256B": 326,
+      "2x_16B": 314,
+      "2x_8B": 299,
+      "2x_1024B": 293,
+      "3x_8B": 283,
+      "3x_256B": 278,
+      "3x_1024B": 271,
+      "3x_64B": 270,
+      "3x_512B": 267,
+      "5x_64B": 261,
+      "3x_16B": 253,
+      "5x_512B": 248,
+      "10x_32B": 247,
+      "3x_32B": 241,
+      "3x_128B": 241,
+      "5x_8B": 237,
+      "5x_128B": 237,
+      "5x_256B": 237,
+      "5x_1024B": 228,
+      "5x_16B": 226,
+      "5x_32B": 224,
+      "10x_1024B": 224,
+      "10x_256B": 209,
+      "10x_16B": 208,
+      "10x_8B": 193,
+      "10x_512B": 189,
+      "10x_64B": 183,
+      "10x_128B": 175
+    },
+    "preparation_seconds": 2.9935305999824777
+  },
+  "source_sha256": "97fdb91d339e2d8cf5627f981b831e5e7e400b981c58181c451a38fd03c48883",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "libraries": {
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "xgboost-cpu": "3.2.0",
+      "torch": "2.15.0"
+    },
+    "git": {
+      "commit": "1af8b611524e15073b236fd4ecde581d1fca308d",
+      "dirty": false
+    }
+  }
+}

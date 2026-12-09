@@ -37,8 +37,15 @@ benign validation traffic, across three seeds.
   regression's detection from 97% to 49% and made the MLP miss most botnet flows,
   while random forest and XGBoost still caught at least 99.9% of attacks
   ([E04](docs/RESULTS.md#e04-constrained-evasion-by-slowing-and-padding-rq3)).
-- Next: defences, measured both against these attacks and on unseen attack families
-  (Milestone 7).
+- **Cheap defences close the evasion gap, but none fixes unseen attacks.** Training on
+  randomly slowed and padded copies of known attacks restores the MLP's and the trees'
+  detection under attack at almost no cost, and made the random forest better at
+  catching attack families it never saw (mean recall 0.66 to 0.81). Adversarial
+  training is needed only for logistic regression. Keeping only the features the
+  attacker cannot change makes every model immune to this attack but worse at new
+  families. Nothing helped when testing on later days
+  ([E05, E06](docs/RESULTS.md#rq4-and-rq5-the-defences-on-every-axis)).
+- Next: the same experiments on a second dataset, UNSW-NB15 (Milestone 8).
 
 ## Research questions
 
@@ -149,6 +156,22 @@ reach.
 
    ```bash
    uv run python -m robustnids adversarial attack configs/experiments/E04_constrained_evasion.toml
+   ```
+
+8. **Evaluate the defences** in [docs/DEFENCES.md](docs/DEFENCES.md). Each `E05`
+   configuration trains the models with one defence and attacks them again; each `E06`
+   configuration evaluates the same defence on unseen attack families and later days:
+
+   ```bash
+   uv run python -m robustnids adversarial attack configs/experiments/E05d_adversarial_training.toml
+   uv run python -m robustnids experiment run configs/experiments/E06d_adversarial_training.toml --resume
+   ```
+
+   Once all eight have run, one command compares every defence on every axis, in
+   `reports/experiments/defences.md`:
+
+   ```bash
+   uv run python -m robustnids adversarial compare-defences
    ```
 
 Tests in `tests/test_real_data.py` re-check the real data, every split's guarantees and

@@ -11,7 +11,7 @@ not when code merely exists.
 | M4 Baseline models | Complete (explain-back pending) |
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Complete (explain-back pending) |
 | M6 Adversarial robustness (RQ3) | Complete (explain-back pending) |
-| M7 Defences (RQ4, RQ5) | Not started |
+| M7 Defences (RQ4, RQ5) | Complete (explain-back pending) |
 | M8 UNSW-NB15 replication | Not started |
 | M9 Inference API and dashboard | Not started |
 | M10 Reproducibility and write-up | Not started |
@@ -89,10 +89,14 @@ not when code merely exists.
 
 ## M7 Defences
 
-- Adversarial training, calibration with abstention, and feature hardening.
-- Every defence is evaluated with an adaptive re-attack and on unseen attack families.
-- One combined table reports clean, adversarial, unseen-family and temporal results with
-  training and inference costs.
+- [x] `docs/DEFENCES.md` is reviewed before any defence code is written.
+- [x] Adversarial training, perturbation augmentation, calibration with abstention, and
+  feature hardening are implemented and tested.
+- [x] Every defence is evaluated with an adaptive re-attack (E05) and on unseen attack
+  families and the day-forward split (E06).
+- [x] One combined table reports clean, adversarial, unseen-family and temporal results
+  with training and inference costs.
+- [ ] Explain-back review of the defences and the E05 and E06 findings.
 
 ## M8 UNSW-NB15 replication
 

@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from robustnids import __version__, provenance, splits
-from robustnids.adversarial import assumptions, attack
+from robustnids.adversarial import assumptions, attack, comparison, defences
 from robustnids.data import audit, ingest, labels
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
@@ -125,7 +125,11 @@ def _make_splits(args: argparse.Namespace) -> int:
 
 
 def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
-    """Run a configured experiment; ``analysis`` may replace the run and summary."""
+    """Run a configured experiment, with its defence if it names one.
+
+    ``analysis`` may replace the run and the summary, as the attacks do.
+    """
+    analysis.setdefault("run", defences.run)
     config = experiment_config.load_config(args.config)
     summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
     source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
@@ -146,7 +150,7 @@ def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
 
 
 def _run_attack(args: argparse.Namespace) -> int:
-    return _run_experiment(args, run=attack.run_attack, render=attack.render_summary)
+    return _run_experiment(args, run=defences.run_attack, render=attack.render_summary)
 
 
 def _check_assumptions(args: argparse.Namespace) -> int:
@@ -159,6 +163,12 @@ def _check_assumptions(args: argparse.Namespace) -> int:
     report = assumptions.run_checks(frame)
     assumptions.write_report(report, source_sha256, args.report_dir)
     logger.info("Wrote %s", args.report_dir / "report.md")
+    return EXIT_OK
+
+
+def _compare_defences(args: argparse.Namespace) -> int:
+    output = comparison.write_comparison(args.reports_dir, args.output)
+    logger.info("Wrote %s", output)
     return EXIT_OK
 
 
@@ -270,6 +280,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="reuse runs already recorded by the same clean commit",
     )
     run_attack.set_defaults(handler=_run_attack)
+
+    compare = adversarial_commands.add_parser(
+        "compare-defences",
+        help="tabulate the E05 and E06 results of every defence on every axis",
+    )
+    compare.add_argument("--reports-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
+    compare.add_argument(
+        "--output", type=Path, default=DEFAULT_EXPERIMENTS_DIR / "defences.md"
+    )
+    compare.set_defaults(handler=_compare_defences)
 
     return parser
 

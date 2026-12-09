@@ -13,6 +13,7 @@ threshold.
 from __future__ import annotations
 
 import numpy as np
+from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import average_precision_score, matthews_corrcoef, roc_auc_score
 
 DEFAULT_TARGET_FPRS: tuple[float, ...] = (0.01, 0.001)
@@ -101,6 +102,31 @@ def ranking_metrics(is_attack: np.ndarray, scores: np.ndarray) -> dict[str, floa
         if both_classes
         else float("nan"),
         "brier": float(np.mean((probabilities - y_true) ** 2)),
+    }
+
+
+def calibration(
+    validation_scores: np.ndarray,
+    validation_is_attack: np.ndarray,
+    test_scores: np.ndarray,
+    test_is_attack: np.ndarray,
+) -> dict[str, object]:
+    """Brier score on test before and after isotonic calibration on validation.
+
+    Isotonic regression is monotone, so calibrated scores rank flows as the raw
+    scores do and thresholds on either give the same alerts (apart from ties
+    the calibration creates); calibration changes what a score means, not
+    which flows are flagged.
+    """
+    targets = np.asarray(test_is_attack, dtype=float)
+    calibrator = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
+    calibrator.fit(validation_scores, np.asarray(validation_is_attack, dtype=float))
+    calibrated = calibrator.predict(test_scores)
+    return {
+        "method": "isotonic",
+        "fitted_on": "validation",
+        "test_brier_raw": float(np.mean((test_scores - targets) ** 2)),
+        "test_brier_calibrated": float(np.mean((calibrated - targets) ** 2)),
     }
 
 

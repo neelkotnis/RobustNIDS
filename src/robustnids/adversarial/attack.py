@@ -150,32 +150,32 @@ def summarise_attack(
     return result
 
 
-def run_attack(
+def attack_test_flows(
+    model: object,
     config: ExperimentConfig,
-    model_name: str,
-    seed: int,
     frame: pd.DataFrame,
     split: LoadedSplit,
+    thresholds: dict[str, float],
 ) -> dict[str, object]:
-    """Train and evaluate as in any experiment, then attack the test attacks."""
-    record, model = runner.train_and_evaluate(config, model_name, seed, frame, split)
+    """Attack every malicious test flow of a trained model at frozen thresholds.
+
+    The attacker queries the model it is attacking, so against a defended model
+    this is the adaptive re-attack of docs/DEFENCES.md.
+    """
     targets = (split.partition == TEST) & frame["is_attack"].to_numpy()
     flows = frame.loc[targets]
     started = time.perf_counter()
     scores, invalid = score_grid(
         model, flows, list(feature_columns(config.feature_set))
     )
-    record["attack"] = {
+    if invalid:
+        logger.warning("%d perturbed flows failed the validator", invalid)
+    return {
         "grid": {"dilations": list(DILATIONS), "paddings": list(PADDINGS)},
         "invalid_perturbations": invalid,
         "attack_seconds": time.perf_counter() - started,
-        **summarise_attack(
-            scores, flows["family"].astype(str).to_numpy(), record["thresholds"]
-        ),
+        **summarise_attack(scores, flows["family"].astype(str).to_numpy(), thresholds),
     }
-    if invalid:
-        logger.warning("%d perturbed flows failed the validator", invalid)
-    return record
 
 
 def _cell(records: list[dict], model: str, value) -> str:
@@ -214,7 +214,7 @@ def render_summary(config: ExperimentConfig, records: list[dict]) -> str:
         "docs/THREAT_MODEL.md",
         f"- Split: {', '.join(config.splits)}; seeds: "
         f"{', '.join(str(s) for s in config.seeds)}; feature set: "
-        f"`{config.feature_set}`",
+        f"`{config.feature_set}`; defence: `{config.defence}`",
         f"- Grid: dilation {', '.join(f'{k:g}' for k in DILATIONS)}; padding "
         f"{', '.join(str(p) for p in PADDINGS)} bytes",
         f"- Perturbed flows failing the constraint validator: {invalid}",
