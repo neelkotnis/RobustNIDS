@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from robustnids import __version__, provenance, splits
-from robustnids.adversarial import assumptions, attack, defences
+from robustnids.adversarial import assumptions, attack, comparison, defences
 from robustnids.data import audit, ingest, labels
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
@@ -166,6 +166,12 @@ def _check_assumptions(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _compare_defences(args: argparse.Namespace) -> int:
+    output = comparison.write_comparison(args.reports_dir, args.output)
+    logger.info("Wrote %s", output)
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="robustnids")
     parser.add_argument("--version", action="version", version=__version__)
@@ -274,6 +280,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="reuse runs already recorded by the same clean commit",
     )
     run_attack.set_defaults(handler=_run_attack)
+
+    compare = adversarial_commands.add_parser(
+        "compare-defences",
+        help="tabulate the E05 and E06 results of every defence on every axis",
+    )
+    compare.add_argument("--reports-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
+    compare.add_argument(
+        "--output", type=Path, default=DEFAULT_EXPERIMENTS_DIR / "defences.md"
+    )
+    compare.set_defaults(handler=_compare_defences)
 
     return parser
 
