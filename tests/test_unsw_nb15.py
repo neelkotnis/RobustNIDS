@@ -7,130 +7,22 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from conftest import (
+    UNSW_FEB,
+    UNSW_FILES,
+    UNSW_JAN,
+    unsw_attack,
+    unsw_record,
+    write_unsw_raw,
+)
 from robustnids import provenance
 from robustnids.cli import main
 from robustnids.data import unsw_audit
 from robustnids.data import unsw_nb15 as schema
 
-JAN = 1_421_927_415  # 22 January 2015, as in the dataset
-FEB = 1_424_226_001  # 18 February 2015 UTC
-
-# Names as the features file writes them: capitals and a stray space included.
-FEATURE_FILE_NAMES = [
-    {
-        "sload": "Sload",
-        "dload": "Dload",
-        "spkts": "Spkts",
-        "dpkts": "Dpkts",
-        "sjit": "Sjit",
-        "djit": "Djit",
-        "stime": "Stime",
-        "ltime": "Ltime",
-        "sintpkt": "Sintpkt",
-        "dintpkt": "Dintpkt",
-        "ct_src_ltm": "ct_src_ ltm",
-        "label": "Label",
-    }.get(name, name)
-    for name in schema.COLUMNS
-]
-
-
-def record(**overrides: str) -> dict[str, str]:
-    """One record as text, consistent with the identities the audit checks."""
-    values = {
-        "srcip": "59.166.0.2",
-        "sport": "62539",
-        "dstip": "149.171.126.4",
-        "dsport": "53",
-        "proto": "udp",
-        "state": "CON",
-        "dur": "0.001",
-        "sbytes": "132",
-        "dbytes": "164",
-        "sttl": "31",
-        "dttl": "29",
-        "sloss": "0",
-        "dloss": "0",
-        "service": "dns",
-        "sload": "1056000",
-        "dload": "1312000",
-        "spkts": "2",
-        "dpkts": "2",
-        "swin": "0",
-        "dwin": "0",
-        "stcpb": "0",
-        "dtcpb": "0",
-        "smeansz": "66",
-        "dmeansz": "82",
-        "trans_depth": "0",
-        "res_bdy_len": "0",
-        "sjit": "0",
-        "djit": "0",
-        "stime": str(JAN),
-        "ltime": str(JAN),
-        "sintpkt": "0.5",
-        "dintpkt": "0.5",
-        "tcprtt": "0",
-        "synack": "0",
-        "ackdat": "0",
-        "is_sm_ips_ports": "0",
-        "ct_state_ttl": "0",
-        "ct_flw_http_mthd": "0",
-        "is_ftp_login": "0",
-        "ct_ftp_cmd": "0",
-        "ct_srv_src": "3",
-        "ct_srv_dst": "3",
-        "ct_dst_ltm": "1",
-        "ct_src_ltm": "1",
-        "ct_src_dport_ltm": "1",
-        "ct_dst_sport_ltm": "1",
-        "ct_dst_src_ltm": "1",
-        "attack_cat": "",
-        "label": "0",
-    }
-    values.update(overrides)
-    return values
-
-
-def attack(**overrides: str) -> dict[str, str]:
-    values = {
-        "srcip": "175.45.176.1",
-        "sttl": "254",
-        "dttl": "252",
-        "attack_cat": "Exploits",
-        "label": "1",
-    }
-    return record(**{**values, **overrides})
-
-
-FILES = [
-    [record(), record(sport="0x000b", dsport="-"), attack()],
-    [record(stime=str(JAN + 60), ltime=str(JAN + 60)), attack(attack_cat=" Fuzzers")],
-    [record(ct_ftp_cmd=" "), attack(attack_cat="Backdoor"), attack()],
-    [record(stime=str(FEB), ltime=str(FEB)), attack(stime=str(FEB), ltime=str(FEB))],
-]
-
-
-def write_raw(directory: Path, files=FILES, names=FEATURE_FILE_NAMES) -> Path:
-    directory.mkdir(parents=True, exist_ok=True)
-    features = pd.DataFrame(
-        {
-            "No.": range(1, len(names) + 1),
-            "Name": names,
-            "Type ": "x",
-            "Description": "y",
-        }
-    )
-    features.to_csv(directory / schema.FEATURES_FILES[0], index=False)
-    for name, rows in zip(schema.DATA_FILES, files, strict=True):
-        lines = [",".join(row[c] for c in schema.COLUMNS) for row in rows]
-        (directory / name).write_text("\n".join(lines) + "\n", encoding="latin-1")
-    manifest = provenance.record(
-        directory, "unsw_nb15", "https://example.org", date.today()
-    )
-    manifest_path = directory.parent / "manifest.json"
-    provenance.save(manifest, manifest_path)
-    return manifest_path
+JAN, FEB = UNSW_JAN, UNSW_FEB
+FILES = UNSW_FILES
+record, attack, write_raw = unsw_record, unsw_attack, write_unsw_raw
 
 
 def test_feature_names_are_normalised_and_checked(tmp_path: Path) -> None:

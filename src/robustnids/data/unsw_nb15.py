@@ -106,18 +106,53 @@ NUMERIC_FEATURE_COLUMNS: tuple[str, ...] = tuple(
 )
 TTL_COLUMNS: tuple[str, ...] = ("sttl", "dttl", "ct_state_ttl")
 
-# The nine attack categories named by the dataset's authors.
-ATTACK_CATEGORIES: tuple[str, ...] = (
-    "Fuzzers",
-    "Analysis",
-    "Backdoors",
-    "DoS",
-    "Exploits",
-    "Generic",
-    "Reconnaissance",
-    "Shellcode",
-    "Worms",
+# Excluded from both model feature sets (decision 0009): the TCP initial
+# sequence numbers identify connections, and the blanks of the other three
+# reveal the capture run.
+CONNECTION_IDENTIFIER_COLUMNS: tuple[str, ...] = ("stcpb", "dtcpb")
+RUN_REVEALING_COLUMNS: tuple[str, ...] = (
+    "ct_flw_http_mthd",
+    "is_ftp_login",
+    "ct_ftp_cmd",
 )
+BEHAVIOURAL_COLUMNS: tuple[str, ...] = tuple(
+    c
+    for c in FLOW_FEATURE_COLUMNS
+    if c not in {*CONNECTION_IDENTIFIER_COLUMNS, *RUN_REVEALING_COLUMNS}
+)
+BEHAVIOURAL_NO_TTL_COLUMNS: tuple[str, ...] = tuple(
+    c for c in BEHAVIOURAL_COLUMNS if c not in TTL_COLUMNS
+)
+
+BENIGN_FAMILY = "benign"
+# The nine attack categories named by the dataset's authors, by their spelling
+# after surrounding spaces are removed (decision 0009).
+FAMILY_BY_CATEGORY: dict[str, str] = {
+    "Generic": "generic",
+    "Exploits": "exploits",
+    "Fuzzers": "fuzzers",
+    "DoS": "dos",
+    "Reconnaissance": "reconnaissance",
+    "Analysis": "analysis",
+    "Backdoor": "backdoors",
+    "Backdoors": "backdoors",
+    "Shellcode": "shellcode",
+    "Worms": "worms",
+}
+# Families of at least 1,000 records, each held out in turn (decision 0009).
+HELD_OUT_FAMILIES: tuple[str, ...] = (
+    "generic",
+    "exploits",
+    "fuzzers",
+    "dos",
+    "reconnaissance",
+    "analysis",
+    "backdoors",
+    "shellcode",
+)
+
+# A gap longer than this between consecutive start times separates two runs.
+RUN_GAP_SECONDS = 6 * 3600
 
 _EXAMPLES_PER_COLUMN = 5
 _CHUNK_ROWS = 250_000
@@ -361,3 +396,50 @@ def load_processed(processed_dir: Path) -> pd.DataFrame:
             )
         frames.append(pd.read_parquet(path))
     return pd.concat(frames, ignore_index=True)
+
+
+def capture_runs(stime: pd.Series, gap_seconds: int = RUN_GAP_SECONDS) -> pd.Series:
+    """Run number (1, 2, ...) per record, from gaps in the start times."""
+    order = np.sort(stime.dropna().unique())
+    starts = order[1:][np.diff(order) > gap_seconds]
+    return pd.Series(
+        np.searchsorted(starts, stime.to_numpy(), side="right") + 1,
+        index=stime.index,
+        dtype="int8",
+    )
+
+
+def family_of(category: pd.Series) -> pd.Series:
+    """Family per record: the category without surrounding spaces, or benign."""
+    stripped = category.astype("string").str.strip()
+    unknown = sorted(set(stripped.dropna().unique()) - set(FAMILY_BY_CATEGORY) - {""})
+    if unknown:
+        raise SchemaError(f"Attack categories outside the taxonomy: {unknown}")
+    return stripped.map(FAMILY_BY_CATEGORY).fillna(BENIGN_FAMILY).astype("string")
+
+
+def add_targets(frame: pd.DataFrame) -> pd.DataFrame:
+    """A copy with the columns the splits and experiments expect.
+
+    - ``family`` and ``is_attack``: the targets (decision 0009). The binary label
+      must agree with the category: blank for normal records only.
+    - ``day``: the capture run (``run1``, ``run2``), the unit that day-based
+      code groups by; ``timestamp``: the start time; ``id``: the record's
+      position, which with ``day`` identifies it in split manifests.
+    """
+    family = family_of(frame["attack_cat"])
+    is_attack = frame["label"].to_numpy() == 1
+    disagree = is_attack != (family != BENIGN_FAMILY).to_numpy()
+    if disagree.any():
+        raise SchemaError(
+            f"{int(disagree.sum())} records have a label that disagrees with "
+            "their attack category"
+        )
+    result = frame.copy()
+    result["family"] = family.astype("category")
+    result["is_attack"] = is_attack
+    runs = capture_runs(frame["stime"])
+    result["day"] = pd.Categorical("run" + runs.astype(str))
+    result["timestamp"] = pd.to_datetime(frame["stime"], unit="s")
+    result["id"] = np.arange(len(frame), dtype=np.int64)
+    return result

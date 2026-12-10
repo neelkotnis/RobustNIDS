@@ -21,20 +21,9 @@ from robustnids.data.audit import AuditReport, markdown_table, row_hashes
 
 logger = logging.getLogger(__name__)
 
-# A gap longer than this between consecutive start times separates two runs.
-RUN_GAP_SECONDS = 6 * 3600
+RUN_GAP_SECONDS = schema.RUN_GAP_SECONDS
 QUANTILES = (0.01, 0.5, 0.99)
-
-
-def capture_runs(stime: pd.Series, gap_seconds: int = RUN_GAP_SECONDS) -> pd.Series:
-    """Run number (1, 2, ...) per record, from gaps in the start times."""
-    order = np.sort(stime.dropna().unique())
-    starts = order[1:][np.diff(order) > gap_seconds]
-    return pd.Series(
-        np.searchsorted(starts, stime.to_numpy(), side="right") + 1,
-        index=stime.index,
-        dtype="int8",
-    )
+capture_runs = schema.capture_runs
 
 
 def run_table(frame: pd.DataFrame, runs: pd.Series) -> pd.DataFrame:
