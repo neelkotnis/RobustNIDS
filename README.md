@@ -107,7 +107,9 @@ modified, and are not redistributed in this repository. See
    ```
 
    Both commands take `--dataset unsw_nb15` for the second dataset (Milestone 8;
-   download steps in [data/README.md](data/README.md)).
+   download steps in [data/README.md](data/README.md)), as does `splits make` below.
+   Experiment configurations for UNSW-NB15 name the dataset themselves
+   (`dataset = "unsw_nb15"`, [decision 0009](docs/decisions/0009-unsw-nb15-labels-features-and-splits.md)).
 
 4. **Build evaluation splits.** For each seed, writes a manifest per split regime
    (random, duplicate-grouped, time-block, day-forward and one leave-one-family-out split
