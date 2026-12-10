@@ -1,6 +1,6 @@
 # 0009: UNSW-NB15 labels, features, splits and the evasion attack
 
-**Status:** Proposed
+**Status:** Accepted (10 December 2026)
 
 ## Context
 

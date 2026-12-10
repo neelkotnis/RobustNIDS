@@ -102,7 +102,7 @@ not when code merely exists.
 
 - [x] `docs/UNSW_NB15.md` is reviewed before any code is written.
 - [x] The full CSV files are downloaded, recorded in a manifest, ingested and audited.
-- [ ] Label handling, family sizes, feature sets and the feasibility of the evasion
+- [x] Label handling, family sizes, feature sets and the feasibility of the evasion
   attack are decided in a decision record.
 - [ ] E07 (evaluation protocols) and E08 (unseen families, period-forward) are run;
   E09 (evasion) if the feature identities hold.
