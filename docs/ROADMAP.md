@@ -101,7 +101,7 @@ not when code merely exists.
 ## M8 UNSW-NB15 replication
 
 - [x] `docs/UNSW_NB15.md` is reviewed before any code is written.
-- [ ] The full CSV files are downloaded, recorded in a manifest, ingested and audited.
+- [x] The full CSV files are downloaded, recorded in a manifest, ingested and audited.
 - [ ] Label handling, family sizes, feature sets and the feasibility of the evasion
   attack are decided in a decision record.
 - [ ] E07 (evaluation protocols) and E08 (unseen families, period-forward) are run;
