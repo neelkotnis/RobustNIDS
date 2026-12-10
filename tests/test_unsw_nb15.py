@@ -210,6 +210,9 @@ def test_identity_checks_reveal_a_constant_factor(tmp_path: Path) -> None:
     assert table.loc["sload = 8 * sbytes / dur", "share"] == 0
     assert table.loc["sload = 8 * sbytes / dur", "ratio_q0.5"] == pytest.approx(0.5)
     assert table.loc["dload = 8 * dbytes / dur", "share"] == 1
+    # With two packets per direction, (n - 1) / n halves the plain formula.
+    halved = "sload = 8 * sbytes * (spkts - 1) / (spkts * dur)"
+    assert table.loc[halved, "share"] == 1
     assert table.loc["smeansz = sbytes / spkts", "share"] == 1
     assert table.loc["ltime - stime = dur (within 1 s)", "share"] == 1
 
@@ -269,6 +272,12 @@ def test_cli_ingests_and_audits_unsw_nb15(tmp_path: Path) -> None:
     assert "' Fuzzers'" in text  # the raw spelling, quoted
     runs = pd.read_csv(report / "tables" / "runs.csv")
     assert list(runs["records"]) == [8, 2]
+    files = pd.read_csv(report / "tables" / "files_and_runs.csv", index_col=0)
+    assert files.loc[4].tolist() == [0, 2]
+    missing = pd.read_csv(report / "tables" / "missing_by_group.csv", index_col=0)
+    # The one blank ct_ftp_cmd is a normal record in run 1 (4 such records).
+    assert missing.loc["ct_ftp_cmd", "run 1, label 0"] == pytest.approx(1 / 4)
+    assert missing.loc["ct_ftp_cmd", "run 1, label 1"] == 0
     assert np.isclose(
         pd.read_csv(report / "tables" / "ttl_separability.csv", index_col=0).loc[
             "sttl", "accuracy"

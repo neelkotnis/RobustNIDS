@@ -64,6 +64,28 @@ def raw_categories(frame: pd.DataFrame, runs: pd.Series) -> pd.DataFrame:
     return table.sort_values("total", ascending=False)
 
 
+def files_and_runs(frame: pd.DataFrame, runs: pd.Series) -> pd.DataFrame:
+    """Records per source file and capture run."""
+    table = pd.crosstab(frame["source_file"], runs)
+    table.columns = [f"run {run}" for run in table.columns]
+    table.index.name = "file"
+    return table
+
+
+def missing_by_group(frame: pd.DataFrame, runs: pd.Series) -> pd.DataFrame:
+    """Share of missing values per numeric feature, by run and label.
+
+    Shows whether blanks mean "not applicable" for every kind of record, or
+    follow the run or the label, in which case they would be a shortcut.
+    """
+    columns = [c for c in schema.NUMERIC_FEATURE_COLUMNS if frame[c].isna().any()]
+    groups = pd.MultiIndex.from_arrays([runs, frame["label"]], names=["run", "label"])
+    table = frame[columns].isna().groupby(groups).mean().T
+    table.columns = [f"run {run}, label {label}" for run, label in table.columns]
+    table.index.name = "feature"
+    return table
+
+
 def value_problems(frame: pd.DataFrame) -> pd.DataFrame:
     rows = {}
     for column in schema.NUMERIC_FEATURE_COLUMNS:
@@ -214,6 +236,20 @@ def identity_checks(frame: pd.DataFrame) -> pd.DataFrame:
             1e-3,
             0.0,
         ),
+        "sload = 8 * sbytes * (spkts - 1) / (spkts * dur)": (
+            f["sload"],
+            8 * f["sbytes"] * (f["spkts"] - 1) / (f["spkts"] * f["dur"]),
+            positive_dur & (f["spkts"] > 0),
+            1e-3,
+            1e-6,
+        ),
+        "dload = 8 * dbytes * (dpkts - 1) / (dpkts * dur)": (
+            f["dload"],
+            8 * f["dbytes"] * (f["dpkts"] - 1) / (f["dpkts"] * f["dur"]),
+            positive_dur & (f["dpkts"] > 0),
+            1e-3,
+            1e-6,
+        ),
         "smeansz = sbytes / spkts": (
             f["smeansz"],
             f["sbytes"] / f["spkts"],
@@ -280,8 +316,10 @@ def run_audit(frame: pd.DataFrame) -> AuditReport:
     )
     logger.info("Counting runs and labels")
     report.tables["runs"] = run_table(frame, runs)
+    report.tables["files_and_runs"] = files_and_runs(frame, runs)
     report.tables["raw_categories"] = raw_categories(frame, runs)
     report.tables["value_problems"] = value_problems(frame)
+    report.tables["missing_by_group"] = missing_by_group(frame, runs)
     logger.info("Analysing duplicates")
     duplicate_facts, per_label = duplicate_analysis(frame)
     report.facts.update(duplicate_facts)
@@ -304,6 +342,11 @@ _SECTIONS = (
         f"{RUN_GAP_SECONDS // 3600} hours apart. Times are UTC.",
     ),
     (
+        "files_and_runs",
+        "Source files and runs",
+        "Records per source file in each capture run.",
+    ),
+    (
         "raw_categories",
         "Attack categories as written",
         "Every value of `attack_cat` exactly as stored (quoted, so spaces show), "
@@ -320,6 +363,11 @@ _SECTIONS = (
         "value_problems",
         "Missing and negative values",
         "Per numeric flow feature after conversion; features with neither are omitted.",
+    ),
+    (
+        "missing_by_group",
+        "Where values are missing",
+        "Share of records with a missing value, per feature, by run and label.",
     ),
     (
         "duplicates_per_label",
