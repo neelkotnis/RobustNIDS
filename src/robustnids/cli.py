@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
+
 from robustnids import __version__, provenance, splits
 from robustnids.adversarial import assumptions, attack, comparison, defences
 from robustnids.data import audit, ingest, labels, unsw_audit, unsw_nb15
@@ -24,8 +26,6 @@ EXIT_ERROR = 2
 
 DEFAULT_MANIFEST_DIR = Path("data/manifests")
 DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
-DEFAULT_SPLITS_DIR = Path("data/splits") / DATASET_NAME
-DEFAULT_SPLITS_REPORT_DIR = Path("reports/splits") / DATASET_NAME
 DEFAULT_EXPERIMENTS_DIR = Path("reports/experiments")
 DEFAULT_ASSUMPTIONS_DIR = Path("reports/adversarial/assumptions") / DATASET_NAME
 
@@ -138,18 +138,34 @@ def _audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _make_splits(args: argparse.Namespace) -> int:
-    summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
+def _load_labelled(dataset: str, processed_dir: Path) -> tuple[pd.DataFrame, str]:
+    """The processed records with their targets, and the source fingerprint."""
+    summary_path = processed_dir / ingest.SUMMARY_FILENAME
     source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
         "source_sha256"
     ]
-    frame = labels.add_targets(ingest.load_processed(args.processed_dir))
+    if dataset == unsw_nb15.DATASET_NAME:
+        frame = unsw_nb15.add_targets(unsw_nb15.load_processed(processed_dir))
+    else:
+        frame = labels.add_targets(ingest.load_processed(processed_dir))
+    return frame, source_sha256
+
+
+def _make_splits(args: argparse.Namespace) -> int:
+    args.processed_dir = args.processed_dir or Path("data/processed") / args.dataset
+    args.out_dir = args.out_dir or Path("data/splits") / args.dataset
+    args.report_dir = args.report_dir or Path("reports/splits") / args.dataset
+    unsw = args.dataset == unsw_nb15.DATASET_NAME
+    build = splits.build_all_unsw if unsw else splits.build_all
+    descriptions = (
+        splits.UNSW_REGIME_DESCRIPTIONS if unsw else splits.REGIME_DESCRIPTIONS
+    )
+
+    frame, source_sha256 = _load_labelled(args.dataset, args.processed_dir)
     feature_hashes = None
     args.report_dir.mkdir(parents=True, exist_ok=True)
     for seed in args.seeds:
-        built, feature_hashes = splits.build_all(
-            frame, seed, args.block_minutes, feature_hashes
-        )
+        built, feature_hashes = build(frame, seed, args.block_minutes, feature_hashes)
         out_dir = splits.seed_dir(args.out_dir, seed)
         entries = []
         for split in built:
@@ -159,7 +175,7 @@ def _make_splits(args: argparse.Namespace) -> int:
             entries.append((split, counts, stats))
         report = args.report_dir / f"seed{seed}.md"
         report.write_text(
-            splits.render_summary(entries, source_sha256),
+            splits.render_summary(entries, source_sha256, descriptions),
             encoding="utf-8",
             newline="\n",
         )
@@ -172,18 +188,17 @@ def _make_splits(args: argparse.Namespace) -> int:
 def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
     """Run a configured experiment, with its defence if it names one.
 
-    ``analysis`` may replace the run and the summary, as the attacks do.
+    ``analysis`` may replace the run and the summary, as the attacks do. The
+    data and splits default to those of the configuration's dataset.
     """
     analysis.setdefault("run", defences.run)
     config = experiment_config.load_config(args.config)
-    summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
-    source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
-        "source_sha256"
-    ]
-    frame = labels.add_targets(ingest.load_processed(args.processed_dir))
+    processed_dir = args.processed_dir or Path("data/processed") / config.dataset
+    splits_dir = args.splits_dir or Path("data/splits") / config.dataset
+    frame, source_sha256 = _load_labelled(config.dataset, processed_dir)
 
     def load_split(name: str, seed: int) -> splits.LoadedSplit:
-        directory = splits.seed_dir(args.splits_dir, seed)
+        directory = splits.seed_dir(splits_dir, seed)
         return splits.load(directory, name, frame, source_sha256)
 
     out_dir = args.out_dir / config.id
@@ -195,6 +210,10 @@ def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
 
 
 def _run_attack(args: argparse.Namespace) -> int:
+    if experiment_config.load_config(args.config).dataset != DATASET_NAME:
+        raise ValueError(
+            "The evasion attack is defined for CIC-IDS2017 only (decision 0009)"
+        )
     return _run_experiment(args, run=defences.run_attack, render=attack.render_summary)
 
 
@@ -281,9 +300,12 @@ def _build_parser() -> argparse.ArgumentParser:
     make = split_commands.add_parser(
         "make", help="build and save every split regime with its summary"
     )
-    make.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
-    make.add_argument("--out-dir", type=Path, default=DEFAULT_SPLITS_DIR)
-    make.add_argument("--report-dir", type=Path, default=DEFAULT_SPLITS_REPORT_DIR)
+    make.add_argument(
+        "--dataset", choices=DATASETS, default=DATASET_NAME, help=dataset_help
+    )
+    make.add_argument("--processed-dir", type=Path)
+    make.add_argument("--out-dir", type=Path)
+    make.add_argument("--report-dir", type=Path)
     make.add_argument(
         "--seeds", type=int, nargs="+", default=[42], help="one split per seed"
     )
@@ -294,8 +316,8 @@ def _build_parser() -> argparse.ArgumentParser:
     experiment_commands = experiment.add_subparsers(dest="action", required=True)
     run = experiment_commands.add_parser("run", help="run one experiment config")
     run.add_argument("config", type=Path)
-    run.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
-    run.add_argument("--splits-dir", type=Path, default=DEFAULT_SPLITS_DIR)
+    run.add_argument("--processed-dir", type=Path)
+    run.add_argument("--splits-dir", type=Path)
     run.add_argument("--out-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
     run.add_argument(
         "--resume",
@@ -321,8 +343,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="train each model, then attack its test attacks within the budget grid",
     )
     run_attack.add_argument("config", type=Path)
-    run_attack.add_argument("--processed-dir", type=Path, default=DEFAULT_PROCESSED_DIR)
-    run_attack.add_argument("--splits-dir", type=Path, default=DEFAULT_SPLITS_DIR)
+    run_attack.add_argument("--processed-dir", type=Path)
+    run_attack.add_argument("--splits-dir", type=Path)
     run_attack.add_argument("--out-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
     run_attack.add_argument(
         "--resume",

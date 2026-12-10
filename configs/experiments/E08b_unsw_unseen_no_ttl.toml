@@ -1,0 +1,23 @@
+# RQ2 on UNSW-NB15 (docs/UNSW_NB15.md, decision 0009): each family of at least
+# 1,000 records held out in turn, as in E03, and period-forward (train on the
+# January run, test on the February run).
+# Uses the 33 behavioural features without sttl, dttl and ct_state_ttl.
+id = "E08b"
+title = "UNSW-NB15: unseen families and a later run, without TTL features"
+research_question = "RQ2"
+dataset = "unsw_nb15"
+splits = [
+    "loo_generic",
+    "loo_exploits",
+    "loo_fuzzers",
+    "loo_dos",
+    "loo_reconnaissance",
+    "loo_analysis",
+    "loo_backdoors",
+    "loo_shellcode",
+    "period_forward",
+]
+feature_set = "unsw_behavioural_no_ttl"
+models = ["logreg", "random_forest", "xgboost", "mlp"]
+seeds = [42, 43, 44]
+target_fprs = [0.01, 0.001]
