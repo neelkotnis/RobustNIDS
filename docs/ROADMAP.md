@@ -121,7 +121,7 @@ not when code merely exists.
   random forest or XGBoost is served (2.1 MB: the random forest).
 - [x] A FastAPI service scores flow records with schema validation, the three flags
   and the model card, locally only.
-- [ ] A Streamlit dashboard shows the generated results, scores uploaded flows, and
+- [x] A Streamlit dashboard shows the generated results, scores uploaded flows, and
   perturbs a flow within the threat model.
 - [ ] Review of the serving design, decision 0010 and the service.
 

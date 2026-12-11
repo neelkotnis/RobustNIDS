@@ -94,29 +94,42 @@ default, with interactive documentation at `/docs`:
 
 ## 4. The dashboard
 
-A Streamlit app, run with `robustnids dashboard`, with three pages:
+A Streamlit app, run with `robustnids dashboard` on http://127.0.0.1:8501, with three
+pages:
 
-1. **Results:** the experiments' generated records as interactive tables and charts:
-   recall by model and split, per family, under each attack budget, and every defence
-   on every axis. It reads `reports/` only, so it works without the datasets.
-2. **Score flows:** upload a CSV of flow records, score them through the service and
-   see alerts, the score distribution and, if the file is labelled, recall per family
-   and false alarms. `robustnids model sample` writes such a file from the local test
-   partition; no dataset records are committed.
-3. **Evade:** choose a malicious flow, slow it down and pad it with sliders, and watch
-   its score and alert status change. Every perturbed flow is recomputed by the
-   threat model's code and checked by the constraint validator, so the page shows only
-   flows the exporter could have produced.
+1. **Results:** the experiments' run records as charts with tables beside them:
+   recall by model and split (E02, E07), recall on each held-out family (E03, E06,
+   E08), recall under every slowdown and padding budget (E04, E05), and every defence
+   on every axis. Bars are means over seeds, with the range across seeds. It reads
+   `reports/` and `configs/` only, so it works without the datasets or the service.
+2. **Score flows:** scores a CSV of flow records through the service, in batches of up
+   to 10,000, and shows how many flows raise each flag, the score distribution and,
+   if the file is labelled, the share of each family flagged (detection for attacks,
+   false alarms for benign traffic). `robustnids model sample` writes such a file from
+   the served split's test partition into `data/samples/`, which is not committed; each
+   attack family is capped (200 flows by default, with 2,000 benign), so shares
+   describe the sample, not the dataset.
+3. **Evade:** choose a malicious flow from the sample, slow it down and pad it with
+   sliders, and see its score and flags change, with a heatmap of its score under every
+   perturbation in the attack grid and the cheapest perturbation that avoids an alert.
+   Every perturbed flow is recomputed by the threat model's code and checked by the
+   constraint validator; perturbations the threat model does not allow for the flow
+   are shown as such, not approximated.
+
+Charts use a fixed colour per model, checked for colour-vision deficiency in light and
+dark themes, and every chart's data is also available as a table.
 
 ## 5. Dependencies and tests
 
-- FastAPI, Uvicorn and Streamlit go into an optional `serve` dependency group, so the
-  research pipeline installs without them.
-- Tests use a small model trained on the synthetic fixtures: schema validation (every
-  rejection case), threshold logic, the hash check refusing a tampered file, model-card
-  contents, and a smoke test of each dashboard page with Streamlit's testing API. A
-  real-data test builds nothing but checks, when a built model is present, that its card
-  matches the E05c record.
+- FastAPI, Uvicorn and Streamlit are an optional `serve` extra, so the research
+  pipeline can be installed without them; the development environment (`uv sync`)
+  includes them.
+- Tests use small models trained on the synthetic fixtures: schema validation (every
+  rejection case), threshold logic, the hash check refusing a changed file, model-card
+  contents, the client against a running service, the evasion grid against the
+  threat model's code, and each dashboard page through Streamlit's testing API. Where
+  a built model is present, real-data tests check its card against the E05c record and
+  score 10,000 real flows through the service.
 
 ## 6. Decisions
 

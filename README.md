@@ -208,6 +208,15 @@ fails unless the model reproduces its run record exactly.
 
     The service has no authentication and is not meant to be exposed to a network.
 
+11. **Open the dashboard** (http://127.0.0.1:8501) in a second terminal while the
+    service runs. The Results page shows every experiment's records; Score flows and
+    Evade need a labelled sample of test flows, written once with `model sample`:
+
+    ```bash
+    uv run python -m robustnids model sample
+    uv run python -m robustnids dashboard
+    ```
+
 ## Repository layout
 
 ```
