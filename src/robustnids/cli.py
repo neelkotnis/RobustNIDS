@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import subprocess
+import sys
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -17,6 +20,9 @@ from robustnids.data import audit, ingest, labels, unsw_audit, unsw_nb15
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
 from robustnids.experiments import runner
+from robustnids.features.preprocess import feature_columns
+from robustnids.serving import build as model_build
+from robustnids.serving import detector, samples
 
 logger = logging.getLogger("robustnids")
 
@@ -28,6 +34,9 @@ DEFAULT_MANIFEST_DIR = Path("data/manifests")
 DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
 DEFAULT_EXPERIMENTS_DIR = Path("reports/experiments")
 DEFAULT_ASSUMPTIONS_DIR = Path("reports/adversarial/assumptions") / DATASET_NAME
+DEFAULT_MODELS_DIR = Path("models")
+DEFAULT_SAMPLES_DIR = Path("data/samples")
+DEFAULT_SERVING_CONFIG = Path("configs/serving/random_forest_augmented.toml")
 
 
 def _record(args: argparse.Namespace) -> int:
@@ -236,6 +245,158 @@ def _compare_defences(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _build_model(args: argparse.Namespace) -> int:
+    serving = model_build.load_serving_config(args.config)
+    experiment = model_build.load_experiment(serving)
+    env = runner.environment()
+    if env["git"]["dirty"] is not False:
+        raise ValueError(
+            "Model files are built only from a clean commit; commit or stash the "
+            f"changes first (git state: {env['git']})"
+        )
+    reference_file = model_build.reference_path(
+        args.reports_dir, experiment.id, serving
+    )
+    reference = json.loads(reference_file.read_text(encoding="utf-8"))
+    processed_dir = args.processed_dir or Path("data/processed") / experiment.dataset
+    splits_dir = args.splits_dir or Path("data/splits") / experiment.dataset
+    frame, source_sha256 = _load_labelled(experiment.dataset, processed_dir)
+    split = splits.load(
+        splits.seed_dir(splits_dir, serving.seed), serving.split, frame, source_sha256
+    )
+    logger.info(
+        "Training %s (%s, %s, seed %d)",
+        serving.name,
+        experiment.id,
+        serving.model,
+        serving.seed,
+    )
+    model, card = model_build.build(
+        serving, experiment, frame, split, source_sha256, reference, reference_file, env
+    )
+    logger.info("Training reproduced %s", reference_file)
+    out_dir = args.out_dir / serving.name
+    card = model_build.save_verified(
+        model, card, out_dir, serving, frame, split, reference
+    )
+    logger.info("The saved model scores the test partition as recorded")
+    logger.info(
+        "Wrote %s (%.1f MB, SHA-256 %s)",
+        out_dir / detector.MODEL_FILENAME,
+        card["file"]["size_bytes"] / 1e6,
+        card["file"]["sha256"],
+    )
+    return EXIT_OK
+
+
+def _sample(args: argparse.Namespace) -> int:
+    serving = model_build.load_serving_config(args.config)
+    experiment = model_build.load_experiment(serving)
+    processed_dir = args.processed_dir or Path("data/processed") / experiment.dataset
+    splits_dir = args.splits_dir or Path("data/splits") / experiment.dataset
+    frame, source_sha256 = _load_labelled(experiment.dataset, processed_dir)
+    split = splits.load(
+        splits.seed_dir(splits_dir, serving.seed), serving.split, frame, source_sha256
+    )
+    sample = samples.draw_sample(
+        frame,
+        split,
+        list(feature_columns(experiment.feature_set)),
+        benign=args.benign,
+        per_family=args.per_family,
+    )
+    output = args.output or DEFAULT_SAMPLES_DIR / f"{serving.name}-test.csv"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    sample.to_csv(output, index=False, encoding="utf-8", lineterminator="\n")
+    counts = sample["family"].value_counts()
+    logger.info(
+        "Wrote %d test flows (%s) to %s",
+        len(sample),
+        ", ".join(f"{family} {count}" for family, count in counts.items()),
+        output,
+    )
+    return EXIT_OK
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    script = Path(__file__).parent / "serving" / "dashboard.py"
+    environment = {
+        **os.environ,
+        "ROBUSTNIDS_SERVICE_URL": args.service_url,
+        "ROBUSTNIDS_SAMPLE": str(args.sample),
+        "ROBUSTNIDS_REPORTS_DIR": str(args.reports_dir),
+        "ROBUSTNIDS_CONFIGS_DIR": str(args.configs_dir),
+    }
+    command = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(script),
+        "--server.address",
+        "127.0.0.1",
+        "--server.port",
+        str(args.port),
+        "--browser.gatherUsageStats",
+        "false",
+        "--client.toolbarMode",
+        "minimal",
+    ]
+    logger.info("Dashboard on http://127.0.0.1:%d (Ctrl+C to stop)", args.port)
+    return subprocess.run(command, env=environment, check=False).returncode
+
+
+def _check_model(args: argparse.Namespace) -> int:
+    try:
+        card = detector.read_card(args.model_dir)
+    except detector.ModelFileError as error:
+        logger.error("%s", error)
+        return EXIT_VERIFICATION_FAILED
+    built, training = card["built"], card["training"]
+    logger.info("%s: the model file matches its card", card["name"])
+    logger.info(
+        "Built from commit %s%s; reproduces %s",
+        built["commit"],
+        " (uncommitted changes)" if built["dirty"] else "",
+        card["reference"]["record"],
+    )
+    logger.info(
+        "Trained on %s (%s, seed %d)",
+        training["dataset"],
+        training["experiment"],
+        training["seed"],
+    )
+    mismatches = detector.library_mismatches(card)
+    if mismatches:
+        logger.error("Installed libraries differ: %s", "; ".join(mismatches))
+        return EXIT_VERIFICATION_FAILED
+    logger.info("Installed libraries match the build")
+    return EXIT_OK
+
+
+def _serve(args: argparse.Namespace) -> int:
+    # Imported here so the research pipeline runs without the serve extra.
+    try:
+        import uvicorn
+
+        from robustnids.serving import api
+    except ImportError as error:
+        raise ValueError(
+            f"{error}. Install the service's dependencies with "
+            "'uv sync' (or pip install 'robustnids[serve]')"
+        ) from None
+    loaded = detector.load(args.model_dir)
+    logger.info(
+        "Serving %s (commit %s) on http://%s:%d; API documentation at /docs",
+        loaded.card["name"],
+        loaded.card["built"]["commit"],
+        args.host,
+        args.port,
+    )
+    uvicorn.run(api.create_app(loaded), host=args.host, port=args.port)
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="robustnids")
     parser.add_argument("--version", action="version", version=__version__)
@@ -363,6 +524,78 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     compare.set_defaults(handler=_compare_defences)
 
+    model = commands.add_parser("model", help="build and check the served model")
+    model_commands = model.add_subparsers(dest="action", required=True)
+    build = model_commands.add_parser(
+        "build",
+        help="retrain a recorded run, verify it against its record, and save it",
+    )
+    build.add_argument("config", type=Path, help="serving configuration (TOML)")
+    build.add_argument("--processed-dir", type=Path)
+    build.add_argument("--splits-dir", type=Path)
+    build.add_argument(
+        "--reports-dir",
+        type=Path,
+        default=DEFAULT_EXPERIMENTS_DIR,
+        help="where the experiments' run records are",
+    )
+    build.add_argument("--out-dir", type=Path, default=DEFAULT_MODELS_DIR)
+    build.set_defaults(handler=_build_model)
+
+    check_model = model_commands.add_parser(
+        "check", help="check a model directory's file hash and library versions"
+    )
+    check_model.add_argument("model_dir", type=Path)
+    check_model.set_defaults(handler=_check_model)
+
+    sample = model_commands.add_parser(
+        "sample",
+        help="write labelled test flows of the served model's split to a CSV file",
+    )
+    sample.add_argument("config", type=Path, nargs="?", default=DEFAULT_SERVING_CONFIG)
+    sample.add_argument("--processed-dir", type=Path)
+    sample.add_argument("--splits-dir", type=Path)
+    sample.add_argument(
+        "--output",
+        type=Path,
+        help="CSV path (default: data/samples/<model>-test.csv)",
+    )
+    sample.add_argument("--benign", type=int, default=2_000)
+    sample.add_argument("--per-family", type=int, default=200)
+    sample.set_defaults(handler=_sample)
+
+    serve = commands.add_parser(
+        "serve", help="run the inference service for a built model (local use)"
+    )
+    serve.add_argument(
+        "--model-dir",
+        type=Path,
+        default=DEFAULT_MODELS_DIR / "random-forest-augmented",
+    )
+    serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="address to listen on (default: this computer only)",
+    )
+    serve.add_argument("--port", type=int, default=8000)
+    serve.set_defaults(handler=_serve)
+
+    dashboard = commands.add_parser(
+        "dashboard", help="run the dashboard (results, scoring and evasion)"
+    )
+    dashboard.add_argument("--service-url", default="http://127.0.0.1:8000")
+    dashboard.add_argument(
+        "--sample",
+        type=Path,
+        default=DEFAULT_SAMPLES_DIR / "random-forest-augmented-test.csv",
+    )
+    dashboard.add_argument("--reports-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR)
+    dashboard.add_argument(
+        "--configs-dir", type=Path, default=Path("configs/experiments")
+    )
+    dashboard.add_argument("--port", type=int, default=8501)
+    dashboard.set_defaults(handler=_dashboard)
+
     return parser
 
 
@@ -371,6 +604,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, model_build.ReproductionError) as error:
         logger.error("%s", error)
         return EXIT_ERROR

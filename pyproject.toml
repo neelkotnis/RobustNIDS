@@ -8,6 +8,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Neel Kotnis" }]
 dependencies = [
+    "joblib>=1.6.0",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",
@@ -15,11 +16,21 @@ dependencies = [
     "xgboost-cpu>=3.2.0",
 ]
 
+[project.optional-dependencies]
+# The inference service and dashboard (docs/SERVING.md).
+serve = [
+    "fastapi>=0.167.0",
+    "streamlit>=1.68.0",
+    "uvicorn>=0.56.0",
+]
+
 [project.scripts]
 robustnids = "robustnids.cli:main"
 
 [dependency-groups]
 dev = [
+    "robustnids[serve]",
+    "httpx2>=2.18.1",  # FastAPI's test client
     "hypothesis>=6.100",
     "pytest>=8.3",
     "ruff>=0.8",

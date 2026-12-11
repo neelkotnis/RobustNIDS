@@ -1,0 +1,23 @@
+# The served detector (docs/SERVING.md): run E05c's random forest for seed 42,
+# rebuilt by `robustnids model build` and checked against its run record.
+name = "random-forest-augmented"
+description = "Random forest trained with perturbation augmentation (D2) on CIC-IDS2017 behavioural flow features"
+experiment = "configs/experiments/E05c_perturbation_augmentation.toml"
+model = "random_forest"
+seed = 42
+split = "time_block"
+# Target false-positive rates on validation benign flows; each must be one of the
+# experiment's target_fprs. 0.06 is the D4 review threshold (5% of benign traffic
+# beyond the alerts).
+alert_fpr = 0.01
+strict_alert_fpr = 0.001
+review_fpr = 0.06
+limitations = [
+    "Trained and evaluated on one laboratory capture, the corrected CIC-IDS2017 release (Liu et al., 2022). Performance on any other network has not been measured.",
+    "Scores flow records produced by the CICFlowMeter version used for that release. Features from another exporter or version are not comparable, even under the same names.",
+    "The alert thresholds hold their false-positive rates on traffic like the validation traffic only. On other traffic the false-alarm rate can be much higher.",
+    "Trained on Monday and Tuesday and tested on Wednesday to Friday, the same model and defence detected 0.06 of attacks at the alert threshold (E06, mean over three seeds). It should not be expected to detect attacks unlike those it was trained on.",
+    "With one attack family held out of training, recall on that family averaged 0.81 over six families and three seeds (E06), and ranged from 0.09 to 0.76 for port scans.",
+    "Robustness was measured only against the threat model's attacker: slowing a flow by up to 10 times and padding forward payloads by up to 1,024 bytes (docs/THREAT_MODEL.md). Other evasion strategies were not evaluated.",
+    "The random forest's scores take few distinct values, so the review threshold is coarse: on the test partition it flagged 3.9% of benign flows rather than the 6% targeted.",
+]

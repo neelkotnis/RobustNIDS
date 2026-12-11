@@ -6,14 +6,14 @@ not when code merely exists.
 | Milestone | Status |
 |-----------|--------|
 | M1 Project foundation | Complete |
-| M2 Data acquisition and quality audit | Complete (explain-back pending) |
-| M3 Preprocessing, feature sets and splits | Complete (explain-back pending) |
-| M4 Baseline models | Complete (explain-back pending) |
-| M5 Evaluation-protocol experiments (RQ1, RQ2) | Complete (explain-back pending) |
-| M6 Adversarial robustness (RQ3) | Complete (explain-back pending) |
-| M7 Defences (RQ4, RQ5) | Complete (explain-back pending) |
-| M8 UNSW-NB15 replication | Complete (explain-back pending) |
-| M9 Inference API and dashboard | Not started |
+| M2 Data acquisition and quality audit | Complete (review pending) |
+| M3 Preprocessing, feature sets and splits | Complete (review pending) |
+| M4 Baseline models | Complete (review pending) |
+| M5 Evaluation-protocol experiments (RQ1, RQ2) | Complete (review pending) |
+| M6 Adversarial robustness (RQ3) | Complete (review pending) |
+| M7 Defences (RQ4, RQ5) | Complete (review pending) |
+| M8 UNSW-NB15 replication | Complete (review pending) |
+| M9 Inference API and dashboard | In progress |
 | M10 Reproducibility and write-up | Not started |
 
 ## M1 Project foundation
@@ -34,7 +34,7 @@ not when code merely exists.
 - [x] Row counts reconcile from raw to processed data.
 - [x] The findings are summarised in `docs/DATA_AUDIT_FINDINGS.md`.
 - [x] The proposed Milestone 3 decisions are approved (decision 0004).
-- [ ] Explain-back review of the audit findings (held with the M3 review).
+- [ ] Review of the audit findings (held with the M3 review).
 
 ## M3 Preprocessing, feature sets and splits
 
@@ -49,7 +49,7 @@ not when code merely exists.
 - [x] Preprocessing is fit on training data only, with a test proving it.
 - [x] The time-block size is chosen from partition composition before any model is
   trained (decision 0005).
-- [ ] Explain-back review of M2 and M3.
+- [ ] Review of M2 and M3.
 
 ## M4 Baseline models
 
@@ -74,7 +74,7 @@ not when code merely exists.
   every record from one clean commit.
 - [x] Seed 42 reproduces the E01 time-block results exactly.
 - [x] Results reviewed and interpreted in `docs/RESULTS.md`.
-- [ ] Explain-back review of the E02 and E03 findings.
+- [ ] Review of the E02 and E03 findings.
 
 ## M6 Adversarial robustness
 
@@ -85,7 +85,7 @@ not when code merely exists.
   property-based tests.
 - [x] Robustness is reported against perturbation budget, per model and per attack
   family (E04).
-- [ ] Explain-back review of the threat model and the E04 findings.
+- [ ] Review of the threat model and the E04 findings.
 
 ## M7 Defences
 
@@ -96,7 +96,7 @@ not when code merely exists.
   families and the day-forward split (E06).
 - [x] One combined table reports clean, adversarial, unseen-family and temporal results
   with training and inference costs.
-- [ ] Explain-back review of the defences and the E05 and E06 findings.
+- [ ] Review of the defences and the E05 and E06 findings.
 
 ## M8 UNSW-NB15 replication
 
@@ -108,14 +108,22 @@ not when code merely exists.
   E09 (evasion) if the feature identities hold. They do not, so E09 is not run
   (decision 0009).
 - [x] The results are compared with CIC-IDS2017 in `docs/RESULTS.md`.
-- [ ] Explain-back review of the UNSW-NB15 audit, decision 0009 and the E07 and E08
+- [ ] Review of the UNSW-NB15 audit, decision 0009 and the E07 and E08
   findings.
 
 ## M9 Inference API and dashboard
 
-- FastAPI service with schema validation, benign/malicious/review-required decisions,
-  model versioning and SQLite prediction logging.
-- Streamlit dashboard that shows only pipeline-generated results.
+- [x] `docs/SERVING.md` is reviewed before any code is written (decision 0010).
+- [x] `robustnids model build` retrains the served run from a clean commit, reproduces
+  its run record exactly, and writes the model file with its card; `model check`
+  verifies a model directory without loading it.
+- [x] The served model is built from the real data, and its size decides whether the
+  random forest or XGBoost is served (2.1 MB: the random forest).
+- [x] A FastAPI service scores flow records with schema validation, the three flags
+  and the model card, locally only.
+- [x] A Streamlit dashboard shows the generated results, scores uploaded flows, and
+  perturbs a flow within the threat model.
+- [ ] Review of the serving design, decision 0010 and the service.
 
 ## M10 Reproducibility and write-up
 

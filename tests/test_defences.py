@@ -5,12 +5,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from conftest import flow_from_packets, make_capture, read_json
+from conftest import make_consistent_capture, read_json
 from robustnids import splits
 from robustnids.adversarial import attack, defences, perturb
 from robustnids.adversarial.constraints import satisfies_constraints
 from robustnids.data import cicids2017 as schema
-from robustnids.data.audit import row_hashes
 from robustnids.experiments import config as experiment_config
 from robustnids.experiments import runner
 
@@ -25,48 +24,9 @@ class BytesModel:
         return np.column_stack([1 - score, score])
 
 
-def _packets(rng: np.random.Generator, attack: bool) -> list:
-    """A flow whose forward packets all carry payload, so it may be padded.
-
-    Attacks are fast with small payloads, benign flows slower with larger ones,
-    so that both perturbations can move an attack towards benign traffic.
-    """
-    n = int(rng.integers(3, 10))
-    gaps = rng.integers(100, 20_000 if attack else 400_000, n - 1) / 1e6
-    directions = ["f", *rng.choice(["f", "b"], n - 1)]
-    sizes = rng.integers(1, 200 if attack else 1200, n)
-    times = np.cumsum([0.0, *gaps])
-    return list(zip(times.tolist(), directions, sizes.tolist(), strict=True))
-
-
 @pytest.fixture(scope="module")
 def capture():
-    """A synthetic capture whose flows are consistent with the exporter.
-
-    Perturbing such flows gives flows the constraint validator accepts, as on
-    the real data. Returns the flows and their time-block split for seed 1.
-    """
-    flows = make_capture()
-    rng = np.random.default_rng(0)
-    consistent = pd.DataFrame(
-        [
-            flow_from_packets(_packets(rng, attack), count_first_data_packet=False)
-            for attack in flows["is_attack"]
-        ],
-        index=flows.index,
-    )
-    for column in COLUMNS:  # floats, as in the real data
-        flows[column] = consistent[column].astype(float)
-    flows["protocol"] = flows["protocol"].astype("int16")
-    hashes = row_hashes(flows, schema.FLOW_FEATURE_COLUMNS)
-    built, _ = splits.build_all(flows, 1, feature_hashes=hashes)
-    split = next(s for s in built if s.name == "time_block")
-    return flows, splits.LoadedSplit(
-        name=split.name,
-        partition=split.partition,
-        seen_in_train=splits.seen_in_train(split.partition, hashes),
-        metadata={"params": split.params},
-    )
+    return make_consistent_capture()
 
 
 def _config(**overrides) -> experiment_config.ExperimentConfig:
