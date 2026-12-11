@@ -17,6 +17,8 @@ from robustnids.data import audit, ingest, labels, unsw_audit, unsw_nb15
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
 from robustnids.experiments import runner
+from robustnids.serving import build as model_build
+from robustnids.serving import detector
 
 logger = logging.getLogger("robustnids")
 
@@ -28,6 +30,7 @@ DEFAULT_MANIFEST_DIR = Path("data/manifests")
 DEFAULT_PROCESSED_DIR = Path("data/processed") / DATASET_NAME
 DEFAULT_EXPERIMENTS_DIR = Path("reports/experiments")
 DEFAULT_ASSUMPTIONS_DIR = Path("reports/adversarial/assumptions") / DATASET_NAME
+DEFAULT_MODELS_DIR = Path("models")
 
 
 def _record(args: argparse.Namespace) -> int:
@@ -236,6 +239,78 @@ def _compare_defences(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _build_model(args: argparse.Namespace) -> int:
+    serving = model_build.load_serving_config(args.config)
+    experiment = model_build.load_experiment(serving)
+    env = runner.environment()
+    if env["git"]["dirty"] is not False:
+        raise ValueError(
+            "Model files are built only from a clean commit; commit or stash the "
+            f"changes first (git state: {env['git']})"
+        )
+    reference_file = model_build.reference_path(
+        args.reports_dir, experiment.id, serving
+    )
+    reference = json.loads(reference_file.read_text(encoding="utf-8"))
+    processed_dir = args.processed_dir or Path("data/processed") / experiment.dataset
+    splits_dir = args.splits_dir or Path("data/splits") / experiment.dataset
+    frame, source_sha256 = _load_labelled(experiment.dataset, processed_dir)
+    split = splits.load(
+        splits.seed_dir(splits_dir, serving.seed), serving.split, frame, source_sha256
+    )
+    logger.info(
+        "Training %s (%s, %s, seed %d)",
+        serving.name,
+        experiment.id,
+        serving.model,
+        serving.seed,
+    )
+    model, card = model_build.build(
+        serving, experiment, frame, split, source_sha256, reference, reference_file, env
+    )
+    logger.info("Training reproduced %s", reference_file)
+    out_dir = args.out_dir / serving.name
+    card = model_build.save_verified(
+        model, card, out_dir, serving, frame, split, reference
+    )
+    logger.info("The saved model scores the test partition as recorded")
+    logger.info(
+        "Wrote %s (%.1f MB, SHA-256 %s)",
+        out_dir / detector.MODEL_FILENAME,
+        card["file"]["size_bytes"] / 1e6,
+        card["file"]["sha256"],
+    )
+    return EXIT_OK
+
+
+def _check_model(args: argparse.Namespace) -> int:
+    try:
+        card = detector.read_card(args.model_dir)
+    except detector.ModelFileError as error:
+        logger.error("%s", error)
+        return EXIT_VERIFICATION_FAILED
+    built, training = card["built"], card["training"]
+    logger.info("%s: the model file matches its card", card["name"])
+    logger.info(
+        "Built from commit %s%s; reproduces %s",
+        built["commit"],
+        " (uncommitted changes)" if built["dirty"] else "",
+        card["reference"]["record"],
+    )
+    logger.info(
+        "Trained on %s (%s, seed %d)",
+        training["dataset"],
+        training["experiment"],
+        training["seed"],
+    )
+    mismatches = detector.library_mismatches(card)
+    if mismatches:
+        logger.error("Installed libraries differ: %s", "; ".join(mismatches))
+        return EXIT_VERIFICATION_FAILED
+    logger.info("Installed libraries match the build")
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="robustnids")
     parser.add_argument("--version", action="version", version=__version__)
@@ -363,6 +438,30 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     compare.set_defaults(handler=_compare_defences)
 
+    model = commands.add_parser("model", help="build and check the served model")
+    model_commands = model.add_subparsers(dest="action", required=True)
+    build = model_commands.add_parser(
+        "build",
+        help="retrain a recorded run, verify it against its record, and save it",
+    )
+    build.add_argument("config", type=Path, help="serving configuration (TOML)")
+    build.add_argument("--processed-dir", type=Path)
+    build.add_argument("--splits-dir", type=Path)
+    build.add_argument(
+        "--reports-dir",
+        type=Path,
+        default=DEFAULT_EXPERIMENTS_DIR,
+        help="where the experiments' run records are",
+    )
+    build.add_argument("--out-dir", type=Path, default=DEFAULT_MODELS_DIR)
+    build.set_defaults(handler=_build_model)
+
+    check_model = model_commands.add_parser(
+        "check", help="check a model directory's file hash and library versions"
+    )
+    check_model.add_argument("model_dir", type=Path)
+    check_model.set_defaults(handler=_check_model)
+
     return parser
 
 
@@ -371,6 +470,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, model_build.ReproductionError) as error:
         logger.error("%s", error)
         return EXIT_ERROR
