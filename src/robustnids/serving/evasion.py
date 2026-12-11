@@ -12,6 +12,13 @@ import pandas as pd
 
 from robustnids.adversarial import attack, perturb
 from robustnids.adversarial.constraints import satisfies_constraints
+from robustnids.adversarial.perturb import (
+    ACTIVITY_TIMEOUT_US,
+    BULK_GAP_US,
+    FLOW_TIMEOUT_US,
+    MICROSECONDS,
+    SEGMENT_PAYLOAD_LIMIT,
+)
 
 ORIGINAL, ALLOWED, NOT_ALLOWED, INVALID = (
     "original",
@@ -19,6 +26,51 @@ ORIGINAL, ALLOWED, NOT_ALLOWED, INVALID = (
     "not allowed",
     "failed the validator",
 )
+
+
+# Why a perturbation is not allowed, for each condition in the threat model
+# (docs/THREAT_MODEL.md, section 6; robustnids.adversarial.perturb).
+EXPLANATIONS: dict[str, str] = {
+    "data_packets_known": (
+        "the number of forward packets carrying payload cannot be determined from "
+        "the flow's features, so padded sizes cannot be recomputed exactly"
+    ),
+    "fits_in_segment": (
+        "its largest forward packet plus the padding would exceed "
+        f"{SEGMENT_PAYLOAD_LIMIT:,} bytes of payload"
+    ),
+    "two_or_more_packets": "it has fewer than two packets, so no gap to stretch",
+    "no_idle_periods": (
+        "it has idle periods, which the threat model does not recompute"
+    ),
+    "tcp_span_matches": (
+        "its TCP timing span differs from its duration, so stretched times "
+        "cannot be recomputed exactly"
+    ),
+    "gaps_below_activity_timeout": (
+        "its longest gap would reach the exporter's "
+        f"{ACTIVITY_TIMEOUT_US / MICROSECONDS:g}-second activity timeout and start "
+        "an idle period"
+    ),
+    "bulks_stay_bulks": (
+        "a bulk transfer would be stretched past the exporter's "
+        f"{BULK_GAP_US / MICROSECONDS:g}-second bulk gap and counted differently"
+    ),
+    "below_flow_timeout": (
+        "it would last longer than the exporter's "
+        f"{FLOW_TIMEOUT_US / MICROSECONDS:g}-second flow timeout and be split"
+    ),
+}
+
+
+def reasons(flow: pd.DataFrame, dilation: float, padding: float) -> list[str]:
+    """Why the threat model does not allow this perturbation of a one-flow frame."""
+    checks = {}
+    if padding > 0:
+        checks |= perturb.padding_checks(flow, padding)
+    if dilation > 1:
+        checks |= perturb.dilation_checks(flow, dilation)
+    return [EXPLANATIONS[name] for name, holds in checks.items() if not holds[0]]
 
 
 def perturbation_grid(flow: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
