@@ -180,6 +180,34 @@ Tests in `tests/test_real_data.py` and `tests/test_real_data_unsw.py` re-check t
 the exactness of the perturbations whenever the processed dataset is present, and are
 skipped elsewhere.
 
+## Serving the detector
+
+One detector is served: E05c's random forest with perturbation augmentation, seed 42
+([docs/SERVING.md](docs/SERVING.md), [decision 0010](docs/decisions/0010-served-model-and-model-files.md)).
+Model files are not committed. They are rebuilt from a clean commit, and the build
+fails unless the model reproduces its run record exactly.
+
+9. **Build the model** into `models/random-forest-augmented/` (needs the processed data
+   and splits; a few minutes). `model check` verifies a model directory's hash and
+   library versions without loading it:
+
+   ```bash
+   uv run python -m robustnids model build configs/serving/random_forest_augmented.toml
+   uv run python -m robustnids model check models/random-forest-augmented
+   ```
+
+10. **Run the service** on this computer only (http://127.0.0.1:8000, interactive
+    documentation at `/docs`). `POST /score` takes up to 10,000 flow records with the
+    81 behavioural features, `null` for missing or infinite values, and returns each
+    flow's score with its alert, strict-alert and review flags; `GET /model` returns the
+    model card with provenance and limitations:
+
+    ```bash
+    uv run python -m robustnids serve
+    ```
+
+    The service has no authentication and is not meant to be exposed to a network.
+
 ## Repository layout
 
 ```

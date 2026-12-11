@@ -117,9 +117,9 @@ not when code merely exists.
 - [x] `robustnids model build` retrains the served run from a clean commit, reproduces
   its run record exactly, and writes the model file with its card; `model check`
   verifies a model directory without loading it.
-- [ ] The served model is built from the real data, and its size decides whether the
-  random forest or XGBoost is served.
-- [ ] A FastAPI service scores flow records with schema validation, the three flags
+- [x] The served model is built from the real data, and its size decides whether the
+  random forest or XGBoost is served (2.1 MB: the random forest).
+- [x] A FastAPI service scores flow records with schema validation, the three flags
   and the model card, locally only.
 - [ ] A Streamlit dashboard shows the generated results, scores uploaded flows, and
   perturbs a flow within the threat model.

@@ -64,12 +64,13 @@ never edited, and never committed to Git.
   model files must only come from a build or the project's own release.
 - **Distribution.** The file is attached to a GitHub release in Milestone 10, with its
   hash, rather than committed. If it is larger than about 100 MB, XGBoost with
-  augmentation is served instead and the choice is recorded.
+  augmentation is served instead and the choice is recorded. The built random forest
+  is 2.1 MB compressed, so it is served.
 
 ## 3. The service
 
 A FastAPI application, run locally with `robustnids serve`, listening on 127.0.0.1 by
-default:
+default, with interactive documentation at `/docs`:
 
 | Endpoint | Returns |
 |---|---|
@@ -77,14 +78,19 @@ default:
 | `GET /model` | The model card |
 | `POST /score` | For each flow: the attack score, `alert` (above the 1% threshold), `strict_alert` (above the 0.1% threshold) and `review` (above the review threshold) |
 
-- **Input:** a JSON list of flow records with exactly the 81 behavioural features named
-  in the model card, as numbers. Missing or unknown fields, text values and batches
-  over 10,000 flows are rejected with a message naming the problem. Infinite values,
-  which CICFlowMeter produces, are sent as `null` and handled as in training.
-- **No authentication:** the service is for local use. The documentation says so, and
-  says what a deployment would add (authentication, TLS, rate limits).
-- **Measured, not assumed:** each response reports the time spent scoring, and a test
-  records latency for a 10,000-flow batch.
+- **Input:** `{"flows": [...]}`, a list of 1 to 10,000 flow records, each with exactly
+  the 81 behavioural features named in the model card, as numbers or `null`. Missing or
+  unknown fields, text or boolean values, and empty or oversized batches are rejected
+  with a 422 response whose `detail` names the flow and field. Infinite values, which
+  CICFlowMeter produces for zero-duration rates, are sent as `null` (or JSON's
+  non-standard `Infinity`) and handled as missing, as in training.
+- **Output:** the model name and commit, the number of flows, the time spent scoring,
+  and one result per flow in request order.
+- **No authentication:** the service is for local use. A deployment would add
+  authentication, TLS, rate limits and request logging, and would have to monitor the
+  false-alarm rate, which this model's results show drifts on later traffic.
+- **Measured, not assumed:** each response reports the time spent scoring, and a
+  real-data test scores 10,000 flows through the service and reports the time taken.
 
 ## 4. The dashboard
 
