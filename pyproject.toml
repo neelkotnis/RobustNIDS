@@ -16,11 +16,20 @@ dependencies = [
     "xgboost-cpu>=3.2.0",
 ]
 
+[project.optional-dependencies]
+# The inference service and dashboard (docs/SERVING.md).
+serve = [
+    "fastapi>=0.167.0",
+    "uvicorn>=0.56.0",
+]
+
 [project.scripts]
 robustnids = "robustnids.cli:main"
 
 [dependency-groups]
 dev = [
+    "robustnids[serve]",
+    "httpx2>=2.18.1",  # FastAPI's test client
     "hypothesis>=6.100",
     "pytest>=8.3",
     "ruff>=0.8",
