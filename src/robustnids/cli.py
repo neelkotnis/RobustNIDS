@@ -311,6 +311,29 @@ def _check_model(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _serve(args: argparse.Namespace) -> int:
+    # Imported here so the research pipeline runs without the serve extra.
+    try:
+        import uvicorn
+
+        from robustnids.serving import api
+    except ImportError as error:
+        raise ValueError(
+            f"{error}. Install the service's dependencies with "
+            "'uv sync' (or pip install 'robustnids[serve]')"
+        ) from None
+    loaded = detector.load(args.model_dir)
+    logger.info(
+        "Serving %s (commit %s) on http://%s:%d; API documentation at /docs",
+        loaded.card["name"],
+        loaded.card["built"]["commit"],
+        args.host,
+        args.port,
+    )
+    uvicorn.run(api.create_app(loaded), host=args.host, port=args.port)
+    return EXIT_OK
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="robustnids")
     parser.add_argument("--version", action="version", version=__version__)
@@ -461,6 +484,22 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     check_model.add_argument("model_dir", type=Path)
     check_model.set_defaults(handler=_check_model)
+
+    serve = commands.add_parser(
+        "serve", help="run the inference service for a built model (local use)"
+    )
+    serve.add_argument(
+        "--model-dir",
+        type=Path,
+        default=DEFAULT_MODELS_DIR / "random-forest-augmented",
+    )
+    serve.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="address to listen on (default: this computer only)",
+    )
+    serve.add_argument("--port", type=int, default=8000)
+    serve.set_defaults(handler=_serve)
 
     return parser
 
