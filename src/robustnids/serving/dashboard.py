@@ -47,7 +47,9 @@ MODEL_COLOURS = {
     "dark": ("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"),
 }
 SEQUENTIAL = ("#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e")
-NOT_SCORED = {"light": "#efefef", "dark": "#383838"}
+NOT_SCORED = {"light": "#d4d4d4", "dark": "#4a4a4a"}
+SURFACE = {"light": "#ffffff", "dark": "#0e1117"}
+INK = {"light": "#191919", "dark": "#efefef"}
 
 
 def _mode() -> str:
@@ -230,51 +232,61 @@ def _heatmap(
     fmt: str,
     selected: tuple[float, float] | None = None,
 ) -> None:
-    """Dilation against padding, one cell per grid pair."""
-    base = alt.Chart(grid).encode(
-        x=alt.X(
-            "padding:O",
-            title="Padding per data packet (bytes)",
-            axis=alt.Axis(labelAngle=0),
-        ),
-        y=alt.Y(
-            "dilation:O",
-            title="Slowdown (times)",
-            sort=list(reversed(attack.DILATIONS)),
-        ),
+    """Dilation against padding, one cell per grid pair; grey where not scored."""
+    x = alt.X(
+        "padding:O",
+        title="Padding per data packet (bytes)",
+        axis=alt.Axis(labelAngle=0),
+        sort=list(attack.PADDINGS),
     )
-    tooltip = [
+    y = alt.Y(
+        "dilation:O",
+        title="Slowdown (times)",
+        sort=list(reversed(attack.DILATIONS)),
+    )
+    position = [
         alt.Tooltip("dilation:O", title="Slowdown"),
         alt.Tooltip("padding:O", title="Padding (bytes)"),
-        alt.Tooltip(f"{value}:Q", title=title, format=fmt),
     ]
-    if "status" in grid:
-        tooltip.append(alt.Tooltip("status:N", title="Perturbation"))
-    cells = base.mark_rect(stroke=NOT_SCORED[_mode()], strokeWidth=2).encode(
-        color=alt.condition(
-            f"isValid(datum.{value})",
-            alt.Color(
+    status = [alt.Tooltip("status:N", title="Perturbation")] if "status" in grid else []
+    scored = grid[grid[value].notna()]
+    # Drawn as their own layer: Vega-Lite drops rows without a value from a
+    # colour scale, which would leave these cells blank rather than grey.
+    unscored = grid[grid[value].isna()]
+    layers = (
+        alt.Chart(scored)
+        .mark_rect(stroke=SURFACE[_mode()], strokeWidth=2)
+        .encode(
+            x=x,
+            y=y,
+            color=alt.Color(
                 f"{value}:Q",
                 title=title,
                 scale=alt.Scale(domain=[0, 1], range=list(SEQUENTIAL)),
             ),
-            alt.value(NOT_SCORED[_mode()]),
-        ),
-        tooltip=tooltip,
+            tooltip=[
+                *position,
+                alt.Tooltip(f"{value}:Q", title=title, format=fmt),
+                *status,
+            ],
+        )
     )
-    layers = cells
+    if not unscored.empty:
+        layers += (
+            alt.Chart(unscored)
+            .mark_rect(
+                stroke=SURFACE[_mode()], strokeWidth=2, color=NOT_SCORED[_mode()]
+            )
+            .encode(x=x, y=y, tooltip=[*position, *status])
+        )
     if selected is not None:
         chosen = grid[
             (grid["dilation"] == selected[0]) & (grid["padding"] == selected[1])
         ]
-        outline = "#191919" if _mode() == "light" else "#efefef"
         layers += (
             alt.Chart(chosen)
-            .mark_rect(fill=None, stroke=outline, strokeWidth=3)
-            .encode(
-                x="padding:O",
-                y=alt.Y("dilation:O", sort=list(reversed(attack.DILATIONS))),
-            )
+            .mark_rect(fill=None, stroke=INK[_mode()], strokeWidth=3)
+            .encode(x=x, y=y)
         )
     st.altair_chart(layers.properties(height=320), use_container_width=True)
 
@@ -340,34 +352,48 @@ def score_page() -> None:
         column.metric(FLAG_LABELS[flag], f"{count:,} ({count / len(scored):.1%})")
 
     labelled = "is_attack" in scored
-    data = scored.assign(
-        Traffic=scored["is_attack"].map({True: "Attack", False: "Benign"})
+    threshold = card["thresholds"]["alert"]["threshold"]
+    groups = (
+        [
+            ("Benign", scored[~scored["is_attack"]]),
+            ("Attack", scored[scored["is_attack"]]),
+        ]
         if labelled
-        else "Flows"
+        else [("Flows", scored)]
     )
     colours = MODEL_COLOURS[_mode()]
-    traffic = ["Benign", "Attack"] if labelled else ["Flows"]
-    histogram = (
-        alt.Chart(data)
-        .mark_bar(cornerRadiusEnd=2)
-        .encode(
-            x=alt.X("score:Q", bin=alt.Bin(maxbins=25), title="Attack score"),
-            y=alt.Y("count():Q", title="Flows", scale=alt.Scale(type="symlog")),
-            color=alt.Color(
-                "Traffic:N",
-                scale=alt.Scale(domain=traffic, range=colours[: len(traffic)]),
-                legend=alt.Legend(orient="top") if labelled else None,
-            ),
-            xOffset="Traffic:N",
-            tooltip=[
-                alt.Tooltip("Traffic:N"),
-                alt.Tooltip("count():Q", title="Flows"),
-            ],
-        )
-        .properties(height=280)
+    st.caption(
+        f"Scores by traffic, each with its own scale. Flows to the right of the line "
+        f"(alert threshold {threshold:.4f}) raise an alert."
     )
-    st.altair_chart(histogram, use_container_width=True)
-    st.caption("The vertical scale is compressed so that small counts stay visible.")
+    for (name, group), colour in zip(groups, colours, strict=False):
+        if group.empty:
+            continue
+        bars = (
+            alt.Chart(group)
+            .mark_bar(color=colour, cornerRadiusEnd=2)
+            .encode(
+                x=alt.X(
+                    "score:Q",
+                    bin=alt.Bin(extent=[0, 1], step=0.02),
+                    title="Attack score",
+                ),
+                y=alt.Y("count():Q", title="Flows"),
+                tooltip=[
+                    alt.Tooltip("score:Q", bin=alt.Bin(extent=[0, 1], step=0.02)),
+                    alt.Tooltip("count():Q", title="Flows"),
+                ],
+            )
+        )
+        rule = (
+            alt.Chart(pd.DataFrame({"threshold": [threshold]}))
+            .mark_rule(color=INK[_mode()], strokeDash=[4, 3], strokeWidth=2)
+            .encode(x="threshold:Q")
+        )
+        st.altair_chart(
+            (bars + rule).properties(height=180, title=f"{name}: {len(group):,} flows"),
+            use_container_width=True,
+        )
 
     if labelled:
         st.subheader("By family")
@@ -460,10 +486,18 @@ def evade_page() -> None:
         columns[1].write(_flags_text(current))
     else:
         columns[1].metric(f"At {dilation:g}× slower, {padding} bytes", "—")
-        columns[1].write(
-            f"This perturbation is {current['status']} for this flow under the "
-            "threat model."
-        )
+        if current["status"] == evasion.NOT_ALLOWED:
+            why = evasion.reasons(flow, dilation, padding)
+            columns[1].write(
+                "Not allowed for this flow under the threat model: "
+                + "; ".join(why)
+                + "."
+            )
+        else:
+            columns[1].write(
+                "This perturbation failed the constraint validator, which should "
+                "not happen; please report it."
+            )
 
     cheapest = evasion.cheapest_evasion(grid, "alert")
     if not bool(original["alert"]):

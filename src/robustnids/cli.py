@@ -319,6 +319,12 @@ def _sample(args: argparse.Namespace) -> int:
 
 
 def _dashboard(args: argparse.Namespace) -> int:
+    for directory in (args.reports_dir, args.configs_dir):
+        if not directory.is_dir():
+            raise ValueError(
+                f"{directory} not found; run the dashboard from the repository's "
+                "top folder, or pass --reports-dir and --configs-dir"
+            )
     script = Path(__file__).parent / "serving" / "dashboard.py"
     environment = {
         **os.environ,
@@ -341,6 +347,9 @@ def _dashboard(args: argparse.Namespace) -> int:
         "false",
         "--client.toolbarMode",
         "minimal",
+        # No first-run prompt for an email address, and no browser opened.
+        "--server.headless",
+        "true",
     ]
     logger.info("Dashboard on http://127.0.0.1:%d (Ctrl+C to stop)", args.port)
     return subprocess.run(command, env=environment, check=False).returncode

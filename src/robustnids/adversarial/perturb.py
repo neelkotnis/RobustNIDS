@@ -132,13 +132,20 @@ def forward_data_packets(frame: pd.DataFrame, use_a13: bool = True) -> np.ndarra
     )
 
 
+def padding_checks(frame: pd.DataFrame, padding: float) -> dict[str, np.ndarray]:
+    """Section 6's conditions for padding, by name; all must hold."""
+    data_packets = forward_data_packets(frame)
+    return {
+        "data_packets_known": data_packets > 0,  # NaN compares False
+        "fits_in_segment": (
+            _col(frame, "fwd_packet_length_max") + padding <= SEGMENT_PAYLOAD_LIMIT
+        ),
+    }
+
+
 def padding_allowed(frame: pd.DataFrame, padding: float) -> np.ndarray:
     """Section 6: padding needs a known data-packet count and room in the segment."""
-    data_packets = forward_data_packets(frame)
-    return (
-        (data_packets > 0)  # NaN compares False
-        & (_col(frame, "fwd_packet_length_max") + padding <= SEGMENT_PAYLOAD_LIMIT)
-    )
+    return np.logical_and.reduce(list(padding_checks(frame, padding).values()))
 
 
 def longest_bulk_us(frame: pd.DataFrame) -> np.ndarray:
@@ -164,8 +171,11 @@ def longest_bulk_us(frame: pd.DataFrame) -> np.ndarray:
     return bound
 
 
-def dilation_allowed(frame: pd.DataFrame, dilation: float) -> np.ndarray:
-    """Section 6: no gap may cross a threshold of the exporter after dilation."""
+def dilation_checks(frame: pd.DataFrame, dilation: float) -> dict[str, np.ndarray]:
+    """Section 6's conditions for time dilation, by name; all must hold.
+
+    No gap may cross a threshold of the exporter after dilation.
+    """
     packets = _col(frame, "total_fwd_packet") + _col(frame, "total_bwd_packets")
     largest_gap = dilation * _col(frame, "flow_iat_max")
     has_bulks = (_col(frame, "fwd_packet_per_bulk_avg") > 0) | (
@@ -174,15 +184,21 @@ def dilation_allowed(frame: pd.DataFrame, dilation: float) -> np.ndarray:
     duration = _col(frame, "flow_duration")
     tcp = frame["protocol"].to_numpy() == TCP
     tcp_time = _col(frame, "total_tcp_flow_time")
-    span_inside_flow = ~tcp | np.isclose(tcp_time, duration, rtol=1e-9, atol=0)
-    return (
-        (packets >= 2)
-        & (_col(frame, "idle_max") == 0)
-        & span_inside_flow
-        & (largest_gap < ACTIVITY_TIMEOUT_US)
-        & (~has_bulks | (dilation * longest_bulk_us(frame) <= BULK_GAP_US))
-        & (dilation * duration < FLOW_TIMEOUT_US)
-    )
+    return {
+        "two_or_more_packets": packets >= 2,
+        "no_idle_periods": _col(frame, "idle_max") == 0,
+        "tcp_span_matches": (~tcp | np.isclose(tcp_time, duration, rtol=1e-9, atol=0)),
+        "gaps_below_activity_timeout": largest_gap < ACTIVITY_TIMEOUT_US,
+        "bulks_stay_bulks": (
+            ~has_bulks | (dilation * longest_bulk_us(frame) <= BULK_GAP_US)
+        ),
+        "below_flow_timeout": dilation * duration < FLOW_TIMEOUT_US,
+    }
+
+
+def dilation_allowed(frame: pd.DataFrame, dilation: float) -> np.ndarray:
+    """Section 6: no gap may cross a threshold of the exporter after dilation."""
+    return np.logical_and.reduce(list(dilation_checks(frame, dilation).values()))
 
 
 def allowed(frame: pd.DataFrame, perturbation: Perturbation) -> np.ndarray:
