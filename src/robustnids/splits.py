@@ -16,6 +16,8 @@ kind of leakage they prevent:
 - ``leave_one_family_out``: one attack family is removed from training and
   validation and tested on entirely; the other families' test flows are
   excluded so the test set holds only benign traffic and the unseen family.
+- ``period_forward``: day-forward for UNSW-NB15, whose periods are its two
+  capture runs (decision 0009).
 
 Splits are saved as manifests keyed by ``(day, id)`` and are never regenerated
 implicitly; experiments load the saved manifest.
@@ -31,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from robustnids.data import unsw_nb15
 from robustnids.data.audit import markdown_table, row_hashes
 from robustnids.data.cicids2017 import DAY_DATES, FLOW_FEATURE_COLUMNS
 from robustnids.data.labels import BENIGN_FAMILY, EVALUATED_FAMILIES
@@ -133,10 +136,13 @@ def block_strata(frame: pd.DataFrame, blocks: np.ndarray) -> np.ndarray:
 
 
 def random_split(
-    frame: pd.DataFrame, seed: int, fractions: Sequence[float] = DEFAULT_FRACTIONS
+    frame: pd.DataFrame,
+    seed: int,
+    fractions: Sequence[float] = DEFAULT_FRACTIONS,
+    strata: str = "label",
 ) -> Split:
     rng = np.random.default_rng(seed)
-    labels = frame["label"].astype("string").to_numpy().astype(str)
+    labels = frame[strata].astype("string").to_numpy().astype(str)
     partition = _allocate(np.arange(len(frame)), labels, fractions, rng)
     return Split("random", "random", partition, {"seed": seed, "fractions": fractions})
 
@@ -146,9 +152,10 @@ def duplicate_grouped_split(
     seed: int,
     feature_hashes: np.ndarray,
     fractions: Sequence[float] = DEFAULT_FRACTIONS,
+    strata: str = "label",
 ) -> Split:
     rng = np.random.default_rng(seed)
-    labels = frame["label"].astype("string").to_numpy().astype(str)
+    labels = frame[strata].astype("string").to_numpy().astype(str)
     partition = _allocate(feature_hashes, labels, fractions, rng)
     params = {"seed": seed, "fractions": fractions}
     return Split("duplicate_grouped", "duplicate_grouped", partition, params)
@@ -182,17 +189,8 @@ def day_forward_split(
     unknown = set(train_days) - set(DAY_DATES)
     if unknown:
         raise ValueError(f"Unknown days: {sorted(unknown)}")
-    rng = np.random.default_rng(seed)
-    in_train_days = frame["day"].isin(train_days).to_numpy()
-    partition = np.full(len(frame), TEST, dtype=object)
-
-    subset = frame[in_train_days]
-    blocks = time_blocks(subset, minutes)
-    partition[in_train_days] = _allocate(
-        blocks,
-        block_strata(subset, blocks),
-        (1 - validation_fraction, validation_fraction, 0.0),
-        rng,
+    partition = _forward_partition(
+        frame, seed, train_days, minutes, validation_fraction
     )
     params = {
         "seed": seed,
@@ -203,17 +201,63 @@ def day_forward_split(
     return Split("day_forward", "day_forward", partition, params)
 
 
+def period_forward_split(
+    frame: pd.DataFrame,
+    seed: int,
+    train_periods: Sequence[str],
+    minutes: int = DEFAULT_BLOCK_MINUTES,
+    validation_fraction: float = 0.2,
+) -> Split:
+    """As day-forward, for datasets whose periods are capture runs (UNSW-NB15)."""
+    unknown = set(train_periods) - set(frame["day"].astype("string").unique())
+    if unknown:
+        raise ValueError(f"Unknown periods: {sorted(unknown)}")
+    partition = _forward_partition(
+        frame, seed, train_periods, minutes, validation_fraction
+    )
+    params = {
+        "seed": seed,
+        "train_periods": list(train_periods),
+        "block_minutes": minutes,
+        "validation_fraction": validation_fraction,
+    }
+    return Split("period_forward", "period_forward", partition, params)
+
+
+def _forward_partition(
+    frame: pd.DataFrame,
+    seed: int,
+    train_periods: Sequence[str],
+    minutes: int,
+    validation_fraction: float,
+) -> np.ndarray:
+    """Time blocks of the training periods to train and validation; the rest to test."""
+    rng = np.random.default_rng(seed)
+    in_train = frame["day"].isin(train_periods).to_numpy()
+    partition = np.full(len(frame), TEST, dtype=object)
+    subset = frame[in_train]
+    blocks = time_blocks(subset, minutes)
+    partition[in_train] = _allocate(
+        blocks,
+        block_strata(subset, blocks),
+        (1 - validation_fraction, validation_fraction, 0.0),
+        rng,
+    )
+    return partition
+
+
 def leave_one_family_out_split(
     frame: pd.DataFrame,
     family: str,
     seed: int,
     minutes: int = DEFAULT_BLOCK_MINUTES,
     fractions: Sequence[float] = DEFAULT_FRACTIONS,
+    families: Sequence[str] = EVALUATED_FAMILIES,
 ) -> Split:
     """Hold out one attack family: absent from training, all of it in test."""
-    if family not in EVALUATED_FAMILIES:
+    if family not in families:
         raise ValueError(
-            f"{family!r} is not an evaluated family; choose from {EVALUATED_FAMILIES}"
+            f"{family!r} is not an evaluated family; choose from {list(families)}"
         )
     base = time_block_split(frame, seed, minutes, fractions).partition.copy()
     held_out = (frame["family"] == family).to_numpy()
@@ -246,6 +290,34 @@ def build_all(
         *(
             leave_one_family_out_split(frame, family, seed, minutes)
             for family in EVALUATED_FAMILIES
+        ),
+    ]
+    return splits, feature_hashes
+
+
+def build_all_unsw(
+    frame: pd.DataFrame,
+    seed: int,
+    minutes: int = DEFAULT_BLOCK_MINUTES,
+    feature_hashes: np.ndarray | None = None,
+) -> tuple[list[Split], np.ndarray]:
+    """Every UNSW-NB15 regime (decision 0009), plus the feature hashes they share.
+
+    Duplicates are judged on the behavioural feature set, the features a model
+    sees; random splits are stratified by family rather than by binary label.
+    """
+    if feature_hashes is None:
+        feature_hashes = row_hashes(frame, unsw_nb15.BEHAVIOURAL_COLUMNS)
+    splits = [
+        random_split(frame, seed, strata="family"),
+        duplicate_grouped_split(frame, seed, feature_hashes, strata="family"),
+        time_block_split(frame, seed, minutes),
+        period_forward_split(frame, seed, ("run1",), minutes=minutes),
+        *(
+            leave_one_family_out_split(
+                frame, family, seed, minutes, families=unsw_nb15.HELD_OUT_FAMILIES
+            )
+            for family in unsw_nb15.HELD_OUT_FAMILIES
         ),
     ]
     return splits, feature_hashes
@@ -382,9 +454,24 @@ REGIME_DESCRIPTIONS: dict[str, str] = {
     "**Remains:** Attempted flows from the same tool stay in training as benign.",
 }
 
+UNSW_REGIME_DESCRIPTIONS: dict[str, str] = {
+    **REGIME_DESCRIPTIONS,
+    "random": "Individual records, stratified by family. **Prevents:** nothing. "
+    "**Remains:** exact copies and whole attack campaigns span the partitions. "
+    "Diagnostic baseline only.",
+    "period_forward": "Train and validate on the January run; test on the February "
+    "run. **Prevents:** any use of later traffic. **Remains:** every family recurs "
+    "in both runs, so this measures change over time rather than novelty.",
+    "leave_one_family_out": "One attack family withheld from training and "
+    "validation; the test set holds normal test-block traffic and that family "
+    "only. **Prevents:** any exposure to the held-out family.",
+}
+
 
 def render_summary(
-    entries: list[tuple[Split, pd.DataFrame, pd.DataFrame]], source_sha256: str
+    entries: list[tuple[Split, pd.DataFrame, pd.DataFrame]],
+    source_sha256: str,
+    descriptions: dict[str, str] = REGIME_DESCRIPTIONS,
 ) -> str:
     lines = [
         "# Evaluation splits",
@@ -400,7 +487,7 @@ def render_summary(
             "",
             f"## {split.name}",
             "",
-            REGIME_DESCRIPTIONS[split.regime],
+            descriptions[split.regime],
             "",
             f"Parameters: `{json.dumps(split.params)}`",
             "",

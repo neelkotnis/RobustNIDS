@@ -10,14 +10,16 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from robustnids import provenance
 from robustnids.data import cicids2017 as schema
 from robustnids.data import labels
+from robustnids.data import unsw_nb15 as unsw_schema
 
 
 def read_json(path: Path) -> dict:
@@ -308,3 +310,187 @@ def flows_frame(
     frame["family"] = pd.Categorical(families)
     frame["is_attack"] = [family != "benign" for family in families]
     return frame
+
+
+# UNSW-NB15: records as text, in the layout of the official files.
+
+UNSW_JAN = 1_421_927_415  # 22 January 2015, as in the dataset
+UNSW_FEB = 1_424_226_001  # 18 February 2015 UTC
+
+# Names as the features file writes them: capitals and a stray space included.
+UNSW_FEATURE_FILE_NAMES = [
+    {
+        "sload": "Sload",
+        "dload": "Dload",
+        "spkts": "Spkts",
+        "dpkts": "Dpkts",
+        "sjit": "Sjit",
+        "djit": "Djit",
+        "stime": "Stime",
+        "ltime": "Ltime",
+        "sintpkt": "Sintpkt",
+        "dintpkt": "Dintpkt",
+        "ct_src_ltm": "ct_src_ ltm",
+        "label": "Label",
+    }.get(name, name)
+    for name in unsw_schema.COLUMNS
+]
+
+
+def unsw_record(**overrides: str) -> dict[str, str]:
+    """One record as text, consistent with the identities the audit checks."""
+    values = {
+        "srcip": "59.166.0.2",
+        "sport": "62539",
+        "dstip": "149.171.126.4",
+        "dsport": "53",
+        "proto": "udp",
+        "state": "CON",
+        "dur": "0.001",
+        "sbytes": "132",
+        "dbytes": "164",
+        "sttl": "31",
+        "dttl": "29",
+        "sloss": "0",
+        "dloss": "0",
+        "service": "dns",
+        "sload": "1056000",
+        "dload": "1312000",
+        "spkts": "2",
+        "dpkts": "2",
+        "swin": "0",
+        "dwin": "0",
+        "stcpb": "0",
+        "dtcpb": "0",
+        "smeansz": "66",
+        "dmeansz": "82",
+        "trans_depth": "0",
+        "res_bdy_len": "0",
+        "sjit": "0",
+        "djit": "0",
+        "stime": str(UNSW_JAN),
+        "ltime": str(UNSW_JAN),
+        "sintpkt": "0.5",
+        "dintpkt": "0.5",
+        "tcprtt": "0",
+        "synack": "0",
+        "ackdat": "0",
+        "is_sm_ips_ports": "0",
+        "ct_state_ttl": "0",
+        "ct_flw_http_mthd": "0",
+        "is_ftp_login": "0",
+        "ct_ftp_cmd": "0",
+        "ct_srv_src": "3",
+        "ct_srv_dst": "3",
+        "ct_dst_ltm": "1",
+        "ct_src_ltm": "1",
+        "ct_src_dport_ltm": "1",
+        "ct_dst_sport_ltm": "1",
+        "ct_dst_src_ltm": "1",
+        "attack_cat": "",
+        "label": "0",
+    }
+    values.update(overrides)
+    return values
+
+
+def unsw_attack(**overrides: str) -> dict[str, str]:
+    values = {
+        "srcip": "175.45.176.1",
+        "sttl": "254",
+        "dttl": "252",
+        "attack_cat": "Exploits",
+        "label": "1",
+    }
+    return unsw_record(**{**values, **overrides})
+
+
+UNSW_FILES = [
+    [unsw_record(), unsw_record(sport="0x000b", dsport="-"), unsw_attack()],
+    [
+        unsw_record(stime=str(UNSW_JAN + 60), ltime=str(UNSW_JAN + 60)),
+        unsw_attack(attack_cat=" Fuzzers"),
+    ],
+    [unsw_record(ct_ftp_cmd=" "), unsw_attack(attack_cat="Backdoor"), unsw_attack()],
+    [
+        unsw_record(stime=str(UNSW_FEB), ltime=str(UNSW_FEB)),
+        unsw_attack(stime=str(UNSW_FEB), ltime=str(UNSW_FEB)),
+    ],
+]
+
+
+def write_unsw_raw(
+    directory: Path, files=UNSW_FILES, names=UNSW_FEATURE_FILE_NAMES
+) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    features = pd.DataFrame(
+        {
+            "No.": range(1, len(names) + 1),
+            "Name": names,
+            "Type ": "x",
+            "Description": "y",
+        }
+    )
+    features.to_csv(directory / unsw_schema.FEATURES_FILES[0], index=False)
+    for name, rows in zip(unsw_schema.DATA_FILES, files, strict=True):
+        lines = [",".join(row[c] for c in unsw_schema.COLUMNS) for row in rows]
+        (directory / name).write_text("\n".join(lines) + "\n", encoding="latin-1")
+    manifest = provenance.record(
+        directory, "unsw_nb15", "https://example.org", date.today()
+    )
+    manifest_path = directory.parent / "manifest.json"
+    provenance.save(manifest, manifest_path)
+    return manifest_path
+
+
+UNSW_FAMILY_CATEGORIES = (
+    "Generic",
+    "Exploits",
+    " Fuzzers ",
+    "DoS",
+    "Reconnaissance",
+    "Analysis",
+    "Backdoor",
+    " Shellcode",
+    "Worms",
+)
+
+
+def unsw_capture(per_run: int = 720, seed: int = 0) -> list[list[dict[str, str]]]:
+    """Records for the four files: two runs, every family, campaigns in blocks.
+
+    Each run spans six hours at one record every 30 seconds. Attacks come in
+    campaigns of one family occupying a 20-minute window, mixed with normal
+    traffic, and differ from it in size, duration and TTL so models can learn.
+    """
+    rng = np.random.default_rng(seed)
+    runs = []
+    for start in (UNSW_JAN, UNSW_FEB):
+        rows = []
+        for i in range(per_run):
+            t = start + 30 * i
+            campaign = (i // 40) % len(UNSW_FAMILY_CATEGORIES)
+            is_attack = i % 2 == 0 and (i // 40) % 2 == 0
+            sbytes = int(
+                rng.integers(900, 1500) if is_attack else rng.integers(60, 400)
+            )
+            spkts = int(rng.integers(2, 10))
+            dur = float(rng.uniform(0.5, 3.0) if is_attack else rng.uniform(0.001, 0.2))
+            values = {
+                "stime": str(t),
+                "ltime": str(t + int(dur)),
+                "dur": f"{dur:.6f}",
+                "sbytes": str(sbytes),
+                "spkts": str(spkts),
+                "smeansz": str(sbytes // spkts),
+                "proto": "tcp" if i % 3 else "udp",
+                "service": "http" if i % 5 == 0 else "-",
+            }
+            if is_attack:
+                category = UNSW_FAMILY_CATEGORIES[campaign]
+                rows.append(unsw_attack(attack_cat=category, **values))
+            else:
+                rows.append(unsw_record(**values))
+        runs.append(rows)
+    half = per_run // 2
+    return [runs[0][:half], runs[0][half:], runs[1][:half], runs[1][half:]]

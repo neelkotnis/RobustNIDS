@@ -9,7 +9,10 @@ Contents: [E01](#e01-baseline-detection-on-the-time-block-split) baseline models
 [E04](#e04-constrained-evasion-by-slowing-and-padding-rq3) constrained evasion ·
 [E05](#e05-defences-against-the-same-attack-rq4-rq5) defences under attack ·
 [E06](#e06-the-defences-on-unseen-families-and-later-days-rq4-rq5) defences on unseen
-families · [RQ4 and RQ5](#rq4-and-rq5-the-defences-on-every-axis) all defences compared
+families · [RQ4 and RQ5](#rq4-and-rq5-the-defences-on-every-axis) all defences compared ·
+[E07](#e07-evaluation-protocols-on-unsw-nb15-rq1) and
+[E08](#e08-unseen-families-and-a-later-run-on-unsw-nb15-rq2) UNSW-NB15 ·
+[comparison](#unsw-nb15-against-cic-ids2017) of the two datasets
 
 ## E01: baseline detection on the time-block split
 
@@ -490,15 +493,140 @@ The answer to RQ4 and RQ5 in one line per defence:
 - **No defence helps on later days.** Temporal shift remains the largest unsolved
   problem in these results.
 
-## Limitations of E01–E06
+## E07: evaluation protocols on UNSW-NB15 (RQ1)
 
-- One dataset; Milestone 8 repeats the experiments on UNSW-NB15.
-- The attack and the defences were evaluated on the time-block split only; the
-  interaction of evasion with unseen families (attacking a model on a family it never
-  saw) was not run.
+Source: `reports/experiments/E07a/` and `E07b/` (commit `d4bd17a`; seeds 42, 43 and 44;
+72 runs). The same four models as on CIC-IDS2017, on the random, duplicate-grouped and
+time-block splits of UNSW-NB15
+([decision 0009](decisions/0009-unsw-nb15-labels-features-and-splits.md)), each with all
+36 behavioural features (E07a) and without the three TTL features (E07b). In the random
+split, 81% of test attacks have an exact copy in training; in the duplicate-grouped
+split, none; in the time-block split, 27%.
+
+Recall at a 1% false-positive rate, mean over seeds (range):
+
+| Split | Features | Logistic regression | Random forest | XGBoost | MLP |
+|---|---|---|---|---|---|
+| Random | with TTL | 0.986 | 0.997 | 0.997 | 0.993 |
+| Random | without TTL | 0.286 | 0.996 | 0.996 | 0.991 |
+| Duplicate-grouped | with TTL | 0.986 (0.984–0.987) | 0.995 | 0.995 | 0.993 |
+| Duplicate-grouped | without TTL | 0.287 (0.278–0.296) | 0.995 | 0.994 | 0.991 |
+| Time-block | with TTL | 0.983 (0.979–0.988) | 0.988 (0.983–0.993) | 0.988 (0.983–0.991) | 0.987 (0.981–0.990) |
+| Time-block | without TTL | 0.306 (0.269–0.375) | 0.987 (0.982–0.992) | 0.986 (0.982–0.990) | 0.985 (0.980–0.989) |
+
+What this shows:
+
+1. **As on CIC-IDS2017, the protocol barely moves the headline numbers.** Going from a
+   random to a time-block split lowers the trees' recall by about 0.01, and removing
+   exact copies from the test set changes almost nothing. The random split still flatters
+   slightly: on its test attacks that have no copy in training, the trees reach 0.984
+   rather than 0.997, and logistic regression 0.936 rather than 0.986.
+2. **The TTL shortcut matters only to the linear model.** Without `sttl`, `dttl` and
+   `ct_state_ttl`, logistic regression falls from 0.986 to 0.286 at the 1% rate (and from
+   0.887 to 0.019 at 0.1%), while the trees and the MLP lose at most 0.002. The
+   non-linear models find other features that separate the attacks almost as well, so
+   UNSW-NB15's apparent ease is not explained by TTL alone; whether those other features
+   are also artefacts of how the attacks were generated, this experiment cannot say.
+3. **False alarms concentrate in the second run.** In the random split, the threshold
+   that flags 1% of benign validation traffic flags 0.3% of normal traffic from the
+   January run and 1.7% from the February run, for every model.
+
+## E08: unseen families and a later run on UNSW-NB15 (RQ2)
+
+Source: `reports/experiments/E08a/` and `E08b/` (commit `d4bd17a`; 216 runs). Each of the
+eight families with at least 1,000 records held out in turn, as in E03, and the
+period-forward split: train and validate on the January run, test on all of the
+February run.
+
+Recall of the held-out family at a 1% false-positive rate, seeds 42 / 43 / 44, with the
+TTL features → without them:
+
+| Held-out family | Logistic regression | Random forest | XGBoost | MLP |
+|---|---|---|---|---|
+| Generic | 0.42/0.57/0.44 → 0.02/0.02/0.02 | 0.52/0.66/0.61 → 0.06/0.06/0.07 | 0.55/0.27/0.42 → 0.08/0.07/0.13 | 1.00/0.99/1.00 → 0.09/0.05/0.79 |
+| Exploits | 0.91/0.93/0.92 → 0.64/0.76/0.73 | 0.99/0.99/0.99 → 0.98/0.98/0.98 | 0.98/0.99/0.98 → 0.96/0.96/0.96 | 0.98/0.97/0.99 → 0.95/0.98/0.97 |
+| Fuzzers | 0.75/0.78/0.81 → 0.54/0.67/0.65 | 0.78/0.81/0.83 → 0.72/0.76/0.74 | 0.75/0.80/0.81 → 0.69/0.74/0.75 | 0.77/0.79/0.83 → 0.73/0.73/0.78 |
+| DoS | 0.98/0.99/0.98 → 0.87/0.92/0.91 | 1.00/1.00/1.00 → 0.99/1.00/0.99 | 1.00/1.00/1.00 → 0.99/0.99/0.99 | 1.00/1.00/1.00 → 0.99/0.99/0.99 |
+| Reconnaissance | 0.99/0.99/0.99 → 0.89/0.96/0.94 | 0.99/1.00/0.99 → 0.99/1.00/0.99 | 0.99/1.00/1.00 → 0.99/1.00/0.98 | 0.96/0.99/0.99 → 0.97/0.99/0.98 |
+| Analysis | 0.89/0.92/0.92 → 0.95/0.99/0.98 | 0.81/0.83/0.82 → 0.81/0.83/0.82 | 0.80/0.82/0.81 → 0.80/0.82/0.81 | 0.82/0.84/0.84 → 0.83/0.84/0.82 |
+| Backdoors | 0.98/0.98/0.98 → 0.92/0.97/0.96 | 1.00/1.00/1.00 → 1.00/1.00/1.00 | 1.00/1.00/1.00 → 1.00/1.00/1.00 | 1.00/1.00/1.00 → 1.00/1.00/0.99 |
+| Shellcode | 0.96/0.98/0.98 → 0.68/0.88/0.82 | 0.98/1.00/0.99 → 0.95/0.98/0.97 | 0.98/0.99/0.99 → 0.94/0.98/0.97 | 0.99/1.00/1.00 → 0.98/0.99/0.99 |
+
+The false-positive rate on each held-out test set stays between 0.8% and 1.3% at this
+threshold, so these recalls are comparable.
+
+Period-forward, mean over seeds (range): recall and the realised false-positive rate at
+the thresholds chosen on January traffic, and ROC-AUC:
+
+| Model | Features | Recall at "1%" | Realised FPR | Recall at "0.1%" | Realised FPR | ROC-AUC |
+|---|---|---|---|---|---|---|
+| Logistic regression | with TTL | 1.000 | 0.209 (0.197–0.218) | 0.973 (0.959–0.989) | 0.016 (0.011–0.021) | 0.998 |
+| Random forest | with TTL | 1.000 | 0.214 (0.213–0.216) | 0.385 (0.182–0.649) | 0.008 (0.004–0.013) | 0.989 (0.986–0.991) |
+| XGBoost | with TTL | 1.000 | 0.061 (0.046–0.077) | 0.881 (0.757–0.984) | 0.011 (0.007–0.017) | 0.997 (0.996–0.998) |
+| MLP | with TTL | 1.000 | 0.030 (0.029–0.032) | 0.957 (0.944–0.979) | 0.012 (0.008–0.016) | 0.998 (0.998–0.999) |
+| Logistic regression | without TTL | 0.982 (0.965–0.995) | 0.187 (0.169–0.212) | 0.193 (0.183–0.205) | 0.016 (0.016–0.017) | 0.937 (0.935–0.939) |
+| Random forest | without TTL | 1.000 | 0.213 | 0.325 (0.169–0.510) | 0.007 (0.003–0.014) | 0.989 (0.988–0.991) |
+| XGBoost | without TTL | 1.000 | 0.045 (0.035–0.057) | 0.910 (0.846–0.975) | 0.010 (0.006–0.017) | 0.997 (0.996–0.998) |
+| MLP | without TTL | 0.998 (0.996–0.999) | 0.145 (0.079–0.217) | 0.899 (0.867–0.953) | 0.065 (0.015–0.162) | 0.984 (0.966–0.994) |
+
+What this shows:
+
+1. **Unseen families are mostly detected, except the largest.** With the TTL features,
+   the trees and the MLP catch at least 0.96 of held-out Exploits, DoS,
+   Reconnaissance, Backdoors and Shellcode, 0.75–0.84 of Fuzzers and Analysis, but only
+   0.27–0.66 of Generic for the trees (the MLP: 0.99–1.00). Mean recall over the 24
+   held-out runs is 0.87 to 0.95 depending on the model.
+2. **Detecting unseen Generic attacks rests on TTL.** Without the three TTL features,
+   held-out Generic recall falls to 0.02–0.13 for every model in every seed except one
+   MLP run (0.79). Generic is two thirds of the dataset's attacks; the TTL values that
+   reveal it come from the attacking hosts, not from what the attack does. For the
+   other families, removing TTL costs the trees and the MLP at most 0.09.
+3. **Thresholds do not survive the move to the second run.** Every model still detects
+   essentially every February attack, and ROC-AUC stays at 0.98–1.00 (0.94 for logistic
+   regression without TTL): the ranking of flows holds. But the threshold set on
+   January's normal traffic flags 3% to 21% of February's normal traffic on average
+   instead of 1%, and the strict "0.1%" threshold 0.7% to 1.6% (6.5% for the MLP without
+   TTL). An operator would see 3 to 21 times the expected false alarms.
+
+## UNSW-NB15 against CIC-IDS2017
+
+| Question | CIC-IDS2017 | UNSW-NB15 |
+|---|---|---|
+| Does a leakage-controlled split change the headline? (RQ1) | Barely: trees 1.000 in random, duplicate-grouped and time-block splits (E02) | Barely: trees 0.997 to 0.988 (E07) |
+| Mean recall on held-out families, random forest / XGBoost / MLP / logistic regression (RQ2) | 0.66 / 0.56 / 0.35 / 0.18 (E03) | 0.90 / 0.87 / 0.95 / 0.88 with TTL; 0.82 / 0.82 / 0.85 / 0.74 without (E08) |
+| Hardest held-out family | Port scans: under 0.01 for three of four models (E03) | Generic: 0.27–0.66 for the trees, 0.02–0.13 without TTL |
+| Training on earlier traffic, testing on later | Recall collapses to at most 0.19: the later days hold families never seen (E02) | Recall stays at 1.00, but false alarms rise 3 to 21 times: the same families recur, the normal traffic changes (E08) |
+| Evasion by slowing and padding (RQ3) | Logistic regression and the MLP evaded, trees not (E04) | Not replicated: the files lack what exact recomputation needs (decision 0009) |
+
+Read together: the conclusion that leakage-controlled splits change little while the
+attack families overlap holds on both datasets. Generalisation to unseen families is
+much better on UNSW-NB15, but its hardest case depends on a dataset artefact, so it is
+not evidence that the models learned what Generic attacks do. Time breaks both
+detectors in different ways: on CIC-IDS2017 by bringing new attacks, on UNSW-NB15 by
+changing the normal traffic, which a fixed threshold does not absorb.
+
+Caveats specific to E07 and E08:
+
+- Five features are excluded on both datasets' terms (decision 0009): the TCP sequence
+  numbers and three features whose blanks reveal the capture run. Results with them
+  would not be comparable.
+- The four attacking hosts send both attacks and about 40,000 normal records; models never see
+  addresses, but any feature tied to those hosts can act as an identifier. TTL is the
+  one measured here.
+- Worms (174 records) is never held out; its per-family recall in E07 rests on 26 test
+  records per seed.
+- The period-forward split has one later run, recorded with ten times the attack rate;
+  it is one shift, not a trend.
+
+## Limitations of E01–E08
+
+- Two datasets, both generated in testbeds in 2015 and 2017; neither is recent
+  production traffic.
+- The attack and the defences were evaluated on CIC-IDS2017's time-block split only;
+  the interaction of evasion with unseen families was not run, and evasion was not
+  replicated on UNSW-NB15.
 - Default hyperparameters, never tuned for any split (decisions 0006 and 0008).
 - Three seeds, each changing both the split and the model, so their effects cannot
   be separated.
-- The behavioural feature set and its invariant subset only.
 - One attack, the grid search within the threat model; robustness to other
   perturbations is not claimed.

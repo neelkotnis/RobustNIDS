@@ -15,8 +15,8 @@ false alarms and inference time.
 
 ## Findings so far
 
-All on the corrected CIC-IDS2017 release, at an alert threshold that flags 1% of
-benign validation traffic, across three seeds.
+On the corrected CIC-IDS2017 release unless noted, at an alert threshold that flags 1%
+of benign validation traffic, across three seeds.
 
 - **Leakage controls barely change results while the attack families overlap.** In a
   random split, about 45% of test attack flows have an exact copy in training. Yet
@@ -45,7 +45,14 @@ benign validation traffic, across three seeds.
   attacker cannot change makes every model immune to this attack but worse at new
   families. Nothing helped when testing on later days
   ([E05, E06](docs/RESULTS.md#rq4-and-rq5-the-defences-on-every-axis)).
-- Next: the same experiments on a second dataset, UNSW-NB15 (Milestone 8).
+- **On a second dataset, UNSW-NB15, the protocol finding holds but the others shift.**
+  Leakage-controlled splits again change little. Unseen attack families are detected
+  far better (mean recall 0.87–0.95 against 0.18–0.66), but the largest family is
+  detected through the attacking hosts' TTL values: without them, recall on it falls
+  to 0.02–0.13. Trained on the first capture and tested on the second, models still
+  catch every attack, but raise 3 to 21 times the expected false alarms
+  ([E07, E08](docs/RESULTS.md#unsw-nb15-against-cic-ids2017)).
+- Next: an inference API and dashboard (Milestone 9).
 
 ## Research questions
 
@@ -105,6 +112,11 @@ modified, and are not redistributed in this repository. See
    ```bash
    uv run python -m robustnids data audit
    ```
+
+   Both commands take `--dataset unsw_nb15` for the second dataset (Milestone 8;
+   download steps in [data/README.md](data/README.md)), as does `splits make` below.
+   Experiment configurations for UNSW-NB15 name the dataset themselves
+   (`dataset = "unsw_nb15"`, [decision 0009](docs/decisions/0009-unsw-nb15-labels-features-and-splits.md)).
 
 4. **Build evaluation splits.** For each seed, writes a manifest per split regime
    (random, duplicate-grouped, time-block, day-forward and one leave-one-family-out split
@@ -201,5 +213,18 @@ under "Cite this repository".
 - **Corrected CIC-IDS2017** (primary dataset): L. Liu, G. Engelen, T. Lynar, D. Essam and
   W. Joosen, "Error Prevalence in NIDS Datasets: A Case Study on CIC-IDS-2017 and
   CSE-CIC-IDS-2018," IEEE CNS, 2022.
-- **UNSW-NB15**: N. Moustafa and J. Slay, "UNSW-NB15: A Comprehensive Data Set for Network
-  Intrusion Detection Systems," MilCIS, 2015.
+- **UNSW-NB15** (second dataset). Its authors ask that all five of these be cited:
+  - N. Moustafa and J. Slay, "UNSW-NB15: a comprehensive data set for network intrusion
+    detection systems (UNSW-NB15 network data set)," MilCIS, IEEE, 2015.
+  - N. Moustafa and J. Slay, "The evaluation of Network Anomaly Detection Systems:
+    Statistical analysis of the UNSW-NB15 dataset and the comparison with the KDD99
+    dataset," Information Security Journal: A Global Perspective, 2016.
+  - N. Moustafa et al., "Novel geometric area analysis technique for anomaly detection
+    using trapezoidal area estimation on large-scale networks," IEEE Transactions on Big
+    Data, 2017.
+  - N. Moustafa et al., "Big data analytics for intrusion detection system: statistical
+    decision-making using finite Dirichlet mixture models," in Data Analytics and
+    Decision Support for Cybersecurity, Springer, 2017.
+  - M. Sarhan, S. Layeghy, N. Moustafa and M. Portmann, "NetFlow Datasets for Machine
+    Learning-Based Network Intrusion Detection Systems," BDTA 2020 and WiCON 2020,
+    Springer, 2021.
