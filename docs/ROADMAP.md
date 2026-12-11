@@ -12,7 +12,7 @@ not when code merely exists.
 | M5 Evaluation-protocol experiments (RQ1, RQ2) | Complete (explain-back pending) |
 | M6 Adversarial robustness (RQ3) | Complete (explain-back pending) |
 | M7 Defences (RQ4, RQ5) | Complete (explain-back pending) |
-| M8 UNSW-NB15 replication | In progress |
+| M8 UNSW-NB15 replication | Complete (explain-back pending) |
 | M9 Inference API and dashboard | Not started |
 | M10 Reproducibility and write-up | Not started |
 
@@ -104,9 +104,12 @@ not when code merely exists.
 - [x] The full CSV files are downloaded, recorded in a manifest, ingested and audited.
 - [x] Label handling, family sizes, feature sets and the feasibility of the evasion
   attack are decided in a decision record.
-- [ ] E07 (evaluation protocols) and E08 (unseen families, period-forward) are run;
-  E09 (evasion) if the feature identities hold.
-- [ ] The results are compared with CIC-IDS2017 in `docs/RESULTS.md`.
+- [x] E07 (evaluation protocols) and E08 (unseen families, period-forward) are run;
+  E09 (evasion) if the feature identities hold. They do not, so E09 is not run
+  (decision 0009).
+- [x] The results are compared with CIC-IDS2017 in `docs/RESULTS.md`.
+- [ ] Explain-back review of the UNSW-NB15 audit, decision 0009 and the E07 and E08
+  findings.
 
 ## M9 Inference API and dashboard
 

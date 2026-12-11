@@ -1,8 +1,9 @@
 # Replication on UNSW-NB15 (Milestone 8)
 
-**Status:** Accepted (10 December 2026), with the three decisions in section 8. The
-decisions marked *after the audit* are taken in a decision record once the data has
-been measured, as in Milestones 2 and 3.
+**Status:** Accepted (10 December 2026) and carried out. The decisions left to the
+audit are in [decision 0009](decisions/0009-unsw-nb15-labels-features-and-splits.md),
+which also explains why E09 was not run; the results are in
+[RESULTS.md](RESULTS.md#unsw-nb15-against-cic-ids2017).
 
 Milestone 8 asks whether the findings on CIC-IDS2017 hold on a second, independently
 built dataset: the evaluation-protocol findings of E02 (RQ1), the unseen-family and
