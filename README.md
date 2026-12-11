@@ -183,11 +183,13 @@ skipped elsewhere.
 ## Repository layout
 
 ```
-src/robustnids/       Python package: data, splits, models, evaluation, adversarial
+src/robustnids/       Python package: data, splits, models, evaluation, adversarial, serving
 configs/experiments/  One TOML file per experiment (E01 to E08)
+configs/serving/      The served detector: which recorded run, and its thresholds
 tests/                Unit tests on synthetic fixtures; real-data tests when data is present
 docs/                 Brief, threat model, defences, results, roadmap and decision records
 data/                 Local datasets (ignored by Git) and committed provenance manifests
+models/               Built model files and their cards (ignored by Git)
 reports/              Generated audits, split summaries and experiment records
 ```
 

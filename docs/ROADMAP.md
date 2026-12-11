@@ -13,7 +13,7 @@ not when code merely exists.
 | M6 Adversarial robustness (RQ3) | Complete (review pending) |
 | M7 Defences (RQ4, RQ5) | Complete (review pending) |
 | M8 UNSW-NB15 replication | Complete (review pending) |
-| M9 Inference API and dashboard | Not started |
+| M9 Inference API and dashboard | In progress |
 | M10 Reproducibility and write-up | Not started |
 
 ## M1 Project foundation
@@ -113,9 +113,17 @@ not when code merely exists.
 
 ## M9 Inference API and dashboard
 
-- FastAPI service with schema validation, benign/malicious/review-required decisions,
-  model versioning and SQLite prediction logging.
-- Streamlit dashboard that shows only pipeline-generated results.
+- [x] `docs/SERVING.md` is reviewed before any code is written (decision 0010).
+- [x] `robustnids model build` retrains the served run from a clean commit, reproduces
+  its run record exactly, and writes the model file with its card; `model check`
+  verifies a model directory without loading it.
+- [ ] The served model is built from the real data, and its size decides whether the
+  random forest or XGBoost is served.
+- [ ] A FastAPI service scores flow records with schema validation, the three flags
+  and the model card, locally only.
+- [ ] A Streamlit dashboard shows the generated results, scores uploaded flows, and
+  perturbs a flow within the threat model.
+- [ ] Review of the serving design, decision 0010 and the service.
 
 ## M10 Reproducibility and write-up
 
