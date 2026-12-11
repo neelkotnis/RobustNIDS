@@ -1,6 +1,6 @@
 """The inference service: a small FastAPI application around one built detector.
 
-Endpoints:
+Endpoints (``GET /`` redirects to the interactive documentation at ``/docs``):
 
 - ``GET /health``: whether the service is up, and which model and commit it serves;
 - ``GET /model``: the model card;
@@ -23,6 +23,7 @@ from typing import Annotated
 
 import pandas as pd
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, Strict, create_model
 
 from robustnids import __version__
@@ -87,6 +88,10 @@ def create_app(detector: Detector) -> FastAPI:
             "authentication. See GET /model for provenance and limitations."
         ),
     )
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/docs")
 
     @app.get("/health")
     def health() -> Health:
