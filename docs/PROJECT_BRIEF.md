@@ -16,7 +16,7 @@ attacker manipulates traffic characteristics, or when training and test data sha
 duplicated or repeated patterns. Benchmark datasets such as CIC-IDS2017 also contain
 documented labelling and flow-construction errors.
 
-## Positioning (proposed, awaiting approval)
+## Positioning
 
 A November 2026 preprint (Zaro, arXiv:2611.00713) already compares constrained
 feature-space robustness with leave-one-attack-family-out detection on corrected
@@ -34,7 +34,7 @@ contributions are:
    payload padding, with every dependent feature recomputed exactly, instead of
    distance bounds in standardised feature space.
 
-**Headline hypothesis (to test, not assume):** defences that improve constrained
+**Headline hypothesis:** defences that improve constrained
 adversarial robustness do not necessarily improve detection of unseen attack families,
 and robustness rankings depend on the evaluation split.
 
@@ -51,14 +51,16 @@ and robustness rankings depend on the evaluation split.
 ## Evaluation design summary
 
 - **Splits:** stratified random (diagnostic baseline only), duplicate-grouped,
-  conversation-grouped, time-block-grouped, day-forward temporal, and
-  leave-one-attack-family-out.
+  time-block-grouped, day-forward temporal (period-forward on UNSW-NB15), and
+  leave-one-attack-family-out. A conversation-grouped split was planned and dropped
+  after the data audit (decision 0004).
 - **Primary metrics:** recall at fixed false-positive rates (1% and 0.1%), with the
   threshold chosen on validation benign traffic and then frozen; false positives per
   10,000 benign flows; PR-AUC reported alongside attack prevalence.
 - **Secondary metrics:** precision, F1, ROC-AUC, MCC, Brier score, inference latency.
-- **Statistics:** multiple seeds, block bootstrap by time window, paired comparisons on
-  identical test flows.
+- **Statistics:** three seeds, each selecting both the split and the model's
+  randomness; Wilson intervals for per-family recall; paired comparisons on identical
+  test flows. A block bootstrap was planned and not used (decision 0008).
 
 ## Scope
 
@@ -68,8 +70,8 @@ and robustness rankings depend on the evaluation split.
 | Planned | Feature hardening, UNSW-NB15 replication, Streamlit dashboard |
 | Optional | Ensembles, an unconstrained-attack comparison using IBM ART, Docker packaging |
 
-If time runs short, items are cut in this order: ensembles, the ART comparison, Docker,
-dashboard polish, UNSW-NB15 scope.
+Items are dropped from the end of this list first: ensembles, the ART comparison,
+Docker, dashboard polish.
 
 ## Integrity rules
 

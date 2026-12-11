@@ -154,7 +154,7 @@ to E06 still reproduce from their configurations:
    duplicates, timestamps, the two runs, TTL separability, feature identities).
 3. A decision record for label handling, the family-size threshold, the feature sets
    and whether E09 runs.
-4. Splits and configurations; E07 and E08 run on Neel's machine; E09 if accepted.
+4. Splits and configurations; E07 and E08 run locally; E09 if accepted.
 5. Results in `docs/RESULTS.md`, a cross-dataset comparison, README and roadmap.
 
 ## 8. Decisions requested at review

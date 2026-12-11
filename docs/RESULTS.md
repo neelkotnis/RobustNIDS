@@ -1,7 +1,7 @@
-# Results so far
+# Results
 
-Interpretation of generated results. Every figure comes from a generated summary or
-run record under `reports/`; regenerate rather than edit.
+Interpretation of the generated results, experiment by experiment. Every figure comes
+from a generated summary or run record under `reports/`; regenerate rather than edit.
 
 Contents: [E01](#e01-baseline-detection-on-the-time-block-split) baseline models ·
 [E02](#e02-the-same-models-under-four-evaluation-protocols-rq1) evaluation protocols ·
@@ -38,7 +38,7 @@ What this shows:
 3. **It is not evidence of generalisation either.** The time-block split keeps whole
    five-minute blocks apart, but one attack campaign spans many blocks, so training
    and test contain different flows of the same campaigns. Generalisation to unseen
-   attack families and to later days is measured in Milestone 5.
+   attack families and to later days is measured in E02 and E03.
 4. **Linear models struggle with several families.** Both logistic regressions miss
    botnet and web attacks at this operating point and catch about 64% of DoS. With
    25 botnet and 18 web-attack test flows, those two figures are indicative only.
