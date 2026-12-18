@@ -13,8 +13,8 @@ not when code merely exists.
 | M6 Adversarial robustness (RQ3) | Complete (review pending) |
 | M7 Defences (RQ4, RQ5) | Complete (review pending) |
 | M8 UNSW-NB15 replication | Complete (review pending) |
-| M9 Inference API and dashboard | In progress |
-| M10 Reproducibility and write-up | Not started |
+| M9 Inference API and dashboard | Complete (review pending) |
+| M10 Reproducibility and write-up | In progress |
 
 ## M1 Project foundation
 
@@ -127,5 +127,14 @@ not when code merely exists.
 
 ## M10 Reproducibility and write-up
 
-- A clean-clone rerun reproduces key metrics within their confidence intervals.
-- README, research report, presentation and demonstration video are complete.
+- [x] `docs/REPRODUCIBILITY.md` is reviewed before any work starts (decision 0011).
+- [x] `--seeds` runs part of an experiment, and `experiment compare` checks rerun
+  records against the committed ones.
+- [ ] A clean clone rebuilds the data, with byte-identical audit and split reports,
+  and reruns seed 42 of eight experiments; `reports/reproduction/report.md` records
+  every difference.
+- [ ] Version 1.0.0 is released with the served model, its card and checksums attached.
+- [ ] A research report written for both academic and portfolio readers, citing only
+  checked sources.
+- [ ] A slide deck presenting the questions, method and findings.
+- [ ] Review of the reproduction report and the write-up.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import logging
 import os
@@ -19,7 +20,7 @@ from robustnids.adversarial import assumptions, attack, comparison, defences
 from robustnids.data import audit, ingest, labels, unsw_audit, unsw_nb15
 from robustnids.data.cicids2017 import DATASET_NAME
 from robustnids.experiments import config as experiment_config
-from robustnids.experiments import runner
+from robustnids.experiments import reproduce, runner
 from robustnids.features.preprocess import feature_columns
 from robustnids.serving import build as model_build
 from robustnids.serving import detector, samples
@@ -202,6 +203,13 @@ def _run_experiment(args: argparse.Namespace, **analysis: object) -> int:
     """
     analysis.setdefault("run", defences.run)
     config = experiment_config.load_config(args.config)
+    if args.seeds:
+        unknown = sorted(set(args.seeds) - set(config.seeds))
+        if unknown:
+            raise ValueError(
+                f"Seeds {unknown} are not in {config.id}'s seeds {list(config.seeds)}"
+            )
+        config = dataclasses.replace(config, seeds=tuple(args.seeds))
     processed_dir = args.processed_dir or Path("data/processed") / config.dataset
     splits_dir = args.splits_dir or Path("data/splits") / config.dataset
     frame, source_sha256 = _load_labelled(config.dataset, processed_dir)
@@ -224,6 +232,22 @@ def _run_attack(args: argparse.Namespace) -> int:
             "The evasion attack is defined for CIC-IDS2017 only (decision 0009)"
         )
     return _run_experiment(args, run=defences.run_attack, render=attack.render_summary)
+
+
+def _compare_runs(args: argparse.Namespace) -> int:
+    comparisons = reproduce.compare_dirs(args.reference_dir, args.rerun_dir)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(
+        reproduce.render_report(comparisons), encoding="utf-8", newline="\n"
+    )
+    reproduced = sum(c.reproduced for c in comparisons)
+    logger.info(
+        "%d of %d rerun records reproduce the committed ones; wrote %s",
+        reproduced,
+        len(comparisons),
+        args.output,
+    )
+    return EXIT_OK if reproduced == len(comparisons) else EXIT_VERIFICATION_FAILED
 
 
 def _check_assumptions(args: argparse.Namespace) -> int:
@@ -494,7 +518,28 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="reuse runs already recorded by the same clean commit",
     )
+    run.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        help="run only these of the configuration's seeds",
+    )
     run.set_defaults(handler=_run_experiment)
+
+    compare_runs = experiment_commands.add_parser(
+        "compare",
+        help="compare rerun records with the committed ones (docs/REPRODUCIBILITY.md)",
+    )
+    compare_runs.add_argument(
+        "rerun_dir", type=Path, help="experiments folder of the rerun"
+    )
+    compare_runs.add_argument(
+        "--reference-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR
+    )
+    compare_runs.add_argument(
+        "--output", type=Path, default=Path("reports/reproduction/report.md")
+    )
+    compare_runs.set_defaults(handler=_compare_runs)
 
     adversarial = commands.add_parser(
         "adversarial", help="constrained evasion attacks (docs/THREAT_MODEL.md)"
@@ -520,6 +565,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--resume",
         action="store_true",
         help="reuse runs already recorded by the same clean commit",
+    )
+    run_attack.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        help="run only these of the configuration's seeds",
     )
     run_attack.set_defaults(handler=_run_attack)
 
