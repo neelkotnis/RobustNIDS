@@ -119,7 +119,7 @@ def _recall_bars(summary: pd.DataFrame, x: str, x_title: str, order: list) -> No
         y2="recall_max:Q",
         tooltip=tooltip,
     )
-    st.altair_chart((bars + spread).properties(height=360), use_container_width=True)
+    st.altair_chart((bars + spread).properties(height=360), width="stretch")
 
 
 def _family_label(name: str) -> str:
@@ -130,7 +130,7 @@ def _family_label(name: str) -> str:
 
 def _table(frame: pd.DataFrame, label: str = "Table") -> None:
     with st.expander(label):
-        st.dataframe(frame, hide_index=True, use_container_width=True)
+        st.dataframe(frame, hide_index=True, width="stretch")
 
 
 def results_page() -> None:
@@ -221,7 +221,7 @@ def results_page() -> None:
                 }
             ),
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
         )
 
 
@@ -288,7 +288,7 @@ def _heatmap(
             .mark_rect(fill=None, stroke=INK[_mode()], strokeWidth=3)
             .encode(x=x, y=y)
         )
-    st.altair_chart(layers.properties(height=320), use_container_width=True)
+    st.altair_chart(layers.properties(height=320), width="stretch")
 
 
 def _client() -> ServiceClient:
@@ -392,7 +392,7 @@ def score_page() -> None:
         )
         st.altair_chart(
             (bars + rule).properties(height=180, title=f"{name}: {len(group):,} flows"),
-            use_container_width=True,
+            width="stretch",
         )
 
     if labelled:
@@ -409,7 +409,7 @@ def score_page() -> None:
         st.dataframe(
             table.reset_index().style.format({FLAG_LABELS[f]: "{:.3f}" for f in FLAGS}),
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
         )
     _table(scored, "All scored flows")
 
