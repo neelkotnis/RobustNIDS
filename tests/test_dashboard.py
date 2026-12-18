@@ -263,3 +263,40 @@ def test_pages_explain_a_missing_service(monkeypatch, sample_file) -> None:
     app.sidebar.radio(key="page").set_value("Score flows").run()
     assert not app.exception
     assert "not reachable" in app.error[0].value
+
+
+def test_dashboard_command_needs_the_repository_folders(tmp_path: Path) -> None:
+    from robustnids import cli
+
+    missing = tmp_path / "reports"
+    assert cli.main(["dashboard", "--reports-dir", str(missing)]) == cli.EXIT_ERROR
+
+
+def test_missing_configurations_are_explained(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="top folder"):
+        results.runs(REPORTS, tmp_path)
+
+
+def test_reasons_name_each_failed_condition(capture) -> None:
+    flows, _ = capture
+    flow = flows[flows["is_attack"]].iloc[[0]][[*FEATURES, "protocol"]].copy()
+    assert evasion.reasons(flow, 1.1, 8) == []
+
+    flow["idle_max"] = 1.0
+    flow["fwd_packet_length_max"] = 1_400.0
+    found = evasion.reasons(flow, 2.0, 512)
+    assert any("idle periods" in reason for reason in found)
+    assert any("1,460 bytes" in reason for reason in found)
+    assert evasion.reasons(flow, 1.0, 8) == []  # padding 8 still fits
+
+
+def test_allowed_is_every_named_check(capture) -> None:
+    flows, _ = capture
+    for dilation in attack.DILATIONS[1:]:
+        checks = perturb.dilation_checks(flows, dilation)
+        expected = np.logical_and.reduce(list(checks.values()))
+        assert (perturb.dilation_allowed(flows, dilation) == expected).all()
+    for padding in attack.PADDINGS[1:]:
+        checks = perturb.padding_checks(flows, padding)
+        expected = np.logical_and.reduce(list(checks.values()))
+        assert (perturb.padding_allowed(flows, padding) == expected).all()

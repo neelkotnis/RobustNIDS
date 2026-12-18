@@ -44,6 +44,11 @@ def experiments(configs_dir: Path) -> pd.DataFrame:
                 "defence": config.defence,
             }
         )
+    if not rows:
+        raise FileNotFoundError(
+            f"No experiment configurations in {configs_dir}; run from the "
+            "repository's top folder"
+        )
     return pd.DataFrame(rows).set_index("experiment")
 
 
