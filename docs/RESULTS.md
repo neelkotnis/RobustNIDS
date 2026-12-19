@@ -618,6 +618,17 @@ Caveats specific to E07 and E08:
 - The period-forward split has one later run, recorded with ten times the attack rate;
   it is one shift, not a trend.
 
+## Reproduction from a clean clone
+
+A fresh clone of the code, given only the raw downloads, rebuilt both datasets with
+byte-identical audit and split reports and reran seed 42 of E01–E04, E05c, E06c, E07a
+and E08a (129 runs). In every run, all confusion counts, thresholds, attack grids and
+the rates computed from them equal the committed records'. Three random-forest
+records differ in PR-AUC by at most 6.6e-6, the summation-order rounding described
+under E06, against a planned tolerance of 1e-6
+([REPRODUCIBILITY.md](REPRODUCIBILITY.md), section 7;
+[report](../reports/reproduction/report.md)).
+
 ## Limitations of E01–E08
 
 - Two datasets, both generated in testbeds in 2015 and 2017; neither is recent
