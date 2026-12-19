@@ -101,13 +101,15 @@ model and seed:
   these in late digits (RESULTS.md, reproducibility note).
 - **Not compared:** timings, the commit and the environment, which are expected to
   differ.
-- **Fields an older record predates:** records committed before Milestone 7 have no
-  `calibration` or `defence` field and no `extra_training` partition size. The first
-  comparison counted these as differences although no shared value differed; they
-  are now accepted only if the rerun's values show the same run (no defence, no added
-  training flows; calibration is an extra measurement), and the report lists them.
-  Milestone 4 stored E01's records directly under `runs/`, and the comparison pairs
-  them there.
+- **Fields an older record predates:** records committed before Milestone 5 have no
+  confidence intervals on per-family recall and no per-day breakdown, and records
+  committed before Milestone 7 have no `calibration` or `defence` field and no
+  `extra_training` partition size. The first comparison counted these as differences
+  although no shared value differed; they are now accepted only if the rerun's values
+  show the same run (no defence, no added training flows; intervals within 0 and 1;
+  the intervals, the per-day breakdown and calibration are extra measurements), and
+  the report lists them. Milestone 4 stored E01's records directly under `runs/`, and
+  the comparison pairs them there.
 
 The roadmap's original criterion was "within confidence intervals"; the results so far
 show exact reproduction is achievable, so this plan holds the rerun to it. Any

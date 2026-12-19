@@ -192,3 +192,44 @@ def test_records_stored_directly_under_runs_are_paired(record, tmp_path: Path) -
     assert "| E04 | `calibration`, `defence`, `partition_sizes/extra_training` |" in (
         report
     )
+
+
+def _without_milestone5_fields(record: dict) -> dict:
+    """The record as Milestone 4 wrote it: no recall intervals, no per-day split."""
+    older = _older(record)
+    older["test"].pop("by_day", None)
+    for section in older["test"].values():
+        for point in section["operating_points"].values():
+            for family in point["families"].values():
+                family.pop("recall_low", None)
+                family.pop("recall_high", None)
+    return older
+
+
+def test_milestone4_records_are_compared_on_their_fields(record, tmp_path) -> None:
+    assert "by_day" in record["test"]
+    added: list[str] = []
+    older = _without_milestone5_fields(record)
+    assert reproduce.differences(older, _newer(record), added=added) == []
+    assert "test/by_day" in added
+    assert "test/all/operating_points/fpr_0.01/families/dos/recall_low" in added
+
+    _write(tmp_path / "reference", older)
+    _write(tmp_path / "rerun", _newer(record))
+    report = reproduce.render_report(
+        reproduce.compare_dirs(tmp_path / "reference", tmp_path / "rerun")
+    )
+    assert "`test/*/operating_points/*/families/*/recall_low`" in report
+    assert "`test/by_day`" in report
+
+
+def test_an_impossible_interval_is_a_difference(record) -> None:
+    rerun = _newer(record)
+    rerun["test"]["all"]["operating_points"]["fpr_0.01"]["families"]["dos"][
+        "recall_low"
+    ] = 2.0
+    found = reproduce.differences(_without_milestone5_fields(record), rerun, added=[])
+    assert found == [
+        "test/all/operating_points/fpr_0.01/families/dos/recall_low: "
+        "not in the committed record"
+    ]

@@ -13,8 +13,9 @@ for experiments with one split), and every value in it is compared:
   confusion counts, per-family counts, attack grids, and every rate computed
   from them.
 
-Records written before a field was added to the pipeline (``calibration`` and
-``defence`` in Milestone 7) lack it. Such a field is accepted, and listed in the
+Records written before a field was added to the pipeline (recall intervals and
+the per-day breakdown in Milestone 5, ``calibration`` and ``defence`` in
+Milestone 7) lack it. Such a field is accepted, and listed in the
 report, only if its rerun value describes the same run: no defence, no added
 training flows. Any other field missing from the committed record is a
 difference. Records of Milestone 4 were stored directly under ``runs/``; a rerun
@@ -51,8 +52,20 @@ SCORE_KEYS = frozenset(
 MAX_LISTED = 20  # differences listed per run; the rest are counted
 
 # Fields added to every record after some records were committed, and the rerun
-# values that show the rerun is still the same run as the older record.
+# values that show the rerun is still the same run as the older record. "*"
+# matches any one key (a split, threshold or family).
 ADDED_LATER: dict[tuple[str, ...], Callable[[object], bool]] = {
+    # Milestone 5: confidence intervals on each family's recall, and a per-day
+    # breakdown of the test partition; both are extra measurements.
+    ("test", "*", "operating_points", "*", "families", "*", "recall_low"): lambda v: (
+        isinstance(v, int | float) and 0 <= v <= 1
+    ),
+    ("test", "*", "operating_points", "*", "families", "*", "recall_high"): lambda v: (
+        isinstance(v, int | float) and 0 <= v <= 1
+    ),
+    ("test", "by_day"): lambda value: isinstance(value, dict),
+    # Milestone 7: calibration is an extra measurement; a run without a defence
+    # records no defence and no added training flows.
     ("calibration",): lambda value: isinstance(value, dict),
     ("defence",): lambda value: (
         isinstance(value, dict)
@@ -61,6 +74,16 @@ ADDED_LATER: dict[tuple[str, ...], Callable[[object], bool]] = {
     ),
     ("partition_sizes", "extra_training"): lambda value: value == 0,
 }
+
+
+def added_later_pattern(field: tuple[str, ...]) -> tuple[str, ...] | None:
+    """The ``ADDED_LATER`` pattern a field matches, if any."""
+    for pattern in ADDED_LATER:
+        if len(pattern) == len(field) and all(
+            want in ("*", got) for want, got in zip(pattern, field, strict=True)
+        ):
+            return pattern
+    return None
 
 
 def tolerance(path: tuple[str, ...]) -> float:
@@ -95,8 +118,8 @@ def differences(
             if key not in rerun:
                 found.append(f"{where}/{key}: missing from the rerun")
             elif key not in reference:
-                check = ADDED_LATER.get(field)
-                if check is not None and check(rerun[key]):
+                pattern = added_later_pattern(field)
+                if pattern is not None and ADDED_LATER[pattern](rerun[key]):
                     if added is not None:
                         added.append("/".join(field))
                 else:
@@ -261,16 +284,21 @@ def render_report(comparisons: list[RunComparison]) -> str:
     newer: dict[str, set[str]] = {}
     for comparison in comparisons:
         for field in comparison.added:
-            newer.setdefault(comparison.rerun["experiment"], set()).add(field)
+            parts = tuple(field.split("/"))
+            pattern = added_later_pattern(parts) or parts
+            newer.setdefault(comparison.rerun["experiment"], set()).add(
+                "/".join(pattern)
+            )
     if newer:
         lines += [
             "",
             "## Fields the committed records predate",
             "",
             "These committed records were written before the pipeline recorded "
-            "these fields. The rerun values were checked to describe the same run "
-            "(no defence, no added training flows; calibration is an additional "
-            "measurement) and are not otherwise compared.",
+            "these fields (`*` stands for any split, threshold or family). The rerun "
+            "values were checked to describe the same run (no defence, no added "
+            "training flows; recall intervals, the per-day breakdown and calibration "
+            "are additional measurements) and are not otherwise compared.",
             "",
             "| Experiment | Fields |",
             "|---|---|",
