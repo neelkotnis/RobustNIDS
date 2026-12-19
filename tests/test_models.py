@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import torch
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
@@ -128,7 +129,20 @@ def _separable_flows():
     return flows, is_attack
 
 
+@pytest.fixture
+def one_torch_thread():
+    """Run torch on one thread, so floating-point sums are always added in one order.
+
+    With several threads, the order can change between two otherwise identical fits.
+    """
+    threads = torch.get_num_threads()
+    torch.set_num_threads(1)
+    yield
+    torch.set_num_threads(threads)
+
+
 @pytest.mark.parametrize("name", sorted(registry.MODELS))
+@pytest.mark.usefixtures("one_torch_thread")
 def test_every_model_learns_a_simple_pattern_reproducibly(name: str) -> None:
     flows, is_attack = _separable_flows()
     train, test = slice(0, 400), slice(400, None)

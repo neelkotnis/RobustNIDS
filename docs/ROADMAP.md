@@ -134,7 +134,7 @@ not when code merely exists.
   and reruns seed 42 of eight experiments; `reports/reproduction/report.md` records
   every difference. 126 of 129 reproduce; three
   random-forest PR-AUC values differ by at most 6.6e-6 (REPRODUCIBILITY.md, section 7).
-- [ ] Version 1.0.0 is released with the served model, its card and checksums attached.
+- [x] Version 1.0.0 is released with the served model, its card and checksums attached.
 - [ ] A research report written for both academic and portfolio readers, citing only
   checked sources.
 - [ ] A slide deck presenting the questions, method and findings.
