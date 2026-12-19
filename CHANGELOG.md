@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 (20 December 2026)
+
+A documentation and metadata release. The code, the results and the served model are
+unchanged; the model files attached to 1.0.0 apply to this version as well.
+
+- The README summary names the tool and states what it measures.
+- The citation metadata includes the author's ORCID iD, and the release is archived on
+  Zenodo with a DOI.
+
 ## 1.0.0 (19 December 2026)
 
 The complete study and its software. Results are in [docs/RESULTS.md](docs/RESULTS.md);
