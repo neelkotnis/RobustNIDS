@@ -119,3 +119,9 @@ def cheapest_evasion(grid: pd.DataFrame, flagged: str) -> pd.Series | None:
         return None
     evading = scored[~scored[flagged].astype(bool)]
     return None if evading.empty else evading.iloc[0]
+
+
+def score_change(change: float) -> str | None:
+    """A change in score as shown, or None if it rounds to zero at that precision."""
+    shown = f"{change:+.3f}"
+    return None if float(shown) == 0 else shown

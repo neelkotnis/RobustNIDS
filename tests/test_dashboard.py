@@ -300,3 +300,11 @@ def test_allowed_is_every_named_check(capture) -> None:
         checks = perturb.padding_checks(flows, padding)
         expected = np.logical_and.reduce(list(checks.values()))
         assert (perturb.padding_allowed(flows, padding) == expected).all()
+
+
+def test_a_score_change_that_rounds_to_zero_is_not_shown() -> None:
+    assert evasion.score_change(0.0) is None
+    assert evasion.score_change(0.0004) is None
+    assert evasion.score_change(-0.0004) is None
+    assert evasion.score_change(0.0006) == "+0.001"
+    assert evasion.score_change(-0.25) == "-0.250"

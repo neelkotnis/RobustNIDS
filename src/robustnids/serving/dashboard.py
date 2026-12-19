@@ -480,7 +480,9 @@ def evade_page() -> None:
         columns[1].metric(
             f"Score at {dilation:g}× slower, {padding} bytes",
             f"{current['score']:.3f}",
-            f"{change:+.3f}" if current["status"] == evasion.ALLOWED else None,
+            evasion.score_change(change)
+            if current["status"] == evasion.ALLOWED
+            else None,
             delta_color="inverse",
         )
         columns[1].write(_flags_text(current))
