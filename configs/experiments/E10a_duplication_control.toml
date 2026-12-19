@@ -1,0 +1,24 @@
+# Decision 0012: control for perturbation augmentation (D2). Adds the same
+# training attacks D2 would perturb, in the same number, but unchanged, so a
+# difference from E05c and E06c is due to the perturbations rather than to more
+# attack flows. Run with `robustnids experiment run`.
+id = "E10a"
+title = "Augmentation control: unchanged duplicates of the same training attacks"
+research_question = "RQ4"
+splits = [
+    "time_block",
+    "loo_brute_force",
+    "loo_dos",
+    "loo_ddos",
+    "loo_port_scan",
+    "loo_botnet",
+    "loo_web_attack",
+    "day_forward",
+]
+feature_set = "behavioural"
+defence = "duplication"
+models = ["logreg", "random_forest", "xgboost", "mlp"]
+seeds = [42, 43, 44]
+# 0.01 is the alert threshold, 0.001 and 0.0001 strict alerts; 0.02 and 0.06
+# send a further 1% or 5% of benign traffic to review (D4).
+target_fprs = [0.01, 0.001, 0.0001, 0.02, 0.06]

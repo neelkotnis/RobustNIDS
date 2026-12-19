@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -48,6 +49,17 @@ def test_config_defence_is_optional_and_checked(tmp_path: Path) -> None:
 
     with pytest.raises(experiment_config.ConfigError, match="Unknown defence"):
         experiment_config.load_config(_write(tmp_path, text + 'defence = "magic"\n'))
+
+
+def test_config_attempted_treatment_is_optional_and_checked(tmp_path: Path) -> None:
+    text = E01.read_text(encoding="utf-8")
+    assert experiment_config.load_config(_write(tmp_path, text)).attempted == "benign"
+
+    path = _write(tmp_path, text + 'attempted = "excluded"\n')
+    assert experiment_config.load_config(path).attempted == "excluded"
+
+    with pytest.raises(experiment_config.ConfigError, match="Attempted"):
+        experiment_config.load_config(_write(tmp_path, text + 'attempted = "x"\n'))
 
 
 def test_config_with_unknown_model_is_rejected(tmp_path: Path) -> None:
@@ -188,6 +200,43 @@ def test_extra_training_flows_change_only_the_training_data(capture_and_loader) 
         == (plain["test"]["all"]["ranking"]["flows"])
     )
     assert record["thresholds"] != plain["thresholds"]  # a different model
+
+
+def test_excluded_attempted_flows_leave_every_partition(capture_and_loader) -> None:
+    flows, load_split = capture_and_loader
+    split = load_split("time_block", 1)
+    benign = np.flatnonzero(~flows["is_attack"].to_numpy())
+    marked = flows.copy()
+    marked.loc[marked.index[benign[::7]], "attempted"] = True
+    attempted = marked["attempted"].to_numpy()
+
+    kept, _ = runner.train_and_evaluate(
+        _small_config(), "numpy_logreg", 1, marked, split
+    )
+    excluded, _ = runner.train_and_evaluate(
+        _small_config(attempted="excluded"), "numpy_logreg", 1, marked, split
+    )
+    altered = marked.copy()
+    altered.loc[attempted, "flow_duration"] *= 1000
+    unaffected, _ = runner.train_and_evaluate(
+        _small_config(attempted="excluded"), "numpy_logreg", 1, altered, split
+    )
+
+    assert kept["attempted"] == "benign" and excluded["attempted"] == "excluded"
+    for name, partition in (
+        ("train", splits.TRAIN),
+        ("validation", splits.VALIDATION),
+        ("test", splits.TEST),
+    ):
+        removed = int((attempted & (split.partition == partition)).sum())
+        assert removed > 0
+        assert excluded["partition_sizes"][name] == (
+            kept["partition_sizes"][name] - removed
+        )
+    assert unaffected["thresholds"] == excluded["thresholds"]
+    assert json.dumps(unaffected["test"], default=str) == json.dumps(
+        excluded["test"], default=str
+    )
 
 
 @pytest.mark.filterwarnings("ignore::sklearn.exceptions.ConvergenceWarning")

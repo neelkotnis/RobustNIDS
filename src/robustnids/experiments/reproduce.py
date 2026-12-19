@@ -84,6 +84,8 @@ ADDED_LATER: dict[tuple[str, ...], Callable[[object], bool]] = {
         and set(value) == {"name"}
     ),
     ("partition_sizes", "extra_training"): lambda value: value == 0,
+    # Decision 0012: earlier runs all treated Attempted flows as benign.
+    ("attempted",): lambda value: value == "benign",
 }
 
 

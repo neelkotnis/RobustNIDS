@@ -12,10 +12,13 @@ Example (``configs/experiments/E01_time_block_baselines.toml``)::
     target_fprs = [0.01, 0.001]
 
 An optional ``defence`` key selects a training-time defence from
-``docs/DEFENCES.md`` (default ``"none"``); feature hardening is the
-``invariant`` feature set rather than a defence key. An optional ``dataset``
-key selects the data (default ``"cicids2017_improved"``; ``"unsw_nb15"`` for
-Milestone 8), and the feature set must belong to it.
+``docs/DEFENCES.md`` (default ``"none"``), or one of its two controls
+(``"duplication"``, ``"jitter"``, decision 0012); feature hardening is the
+``invariant`` feature set rather than a defence key. An optional ``attempted``
+key says how flows labelled Attempted are treated: ``"benign"`` (default,
+decision 0004) or ``"excluded"`` from every partition (decision 0012). An
+optional ``dataset`` key selects the data (default ``"cicids2017_improved"``;
+``"unsw_nb15"`` for Milestone 8), and the feature set must belong to it.
 
 Each seed selects both the split manifests built with that seed and the model's
 own randomness, so spread across seeds reflects both sources of variation.
@@ -31,7 +34,14 @@ from robustnids.data.cicids2017 import DATASET_NAME as CICIDS2017
 from robustnids.features.preprocess import DATASET_FEATURE_SETS, FEATURE_SETS
 from robustnids.models.registry import MODELS
 
-DEFENCES: tuple[str, ...] = ("none", "augmentation", "adversarial_training")
+DEFENCES: tuple[str, ...] = (
+    "none",
+    "augmentation",
+    "adversarial_training",
+    "duplication",
+    "jitter",
+)
+ATTEMPTED_TREATMENTS: tuple[str, ...] = ("benign", "excluded")
 
 
 class ConfigError(ValueError):
@@ -50,6 +60,7 @@ class ExperimentConfig:
     target_fprs: tuple[float, ...]
     defence: str = "none"
     dataset: str = CICIDS2017
+    attempted: str = "benign"
 
     def __post_init__(self) -> None:
         unknown_models = sorted(set(self.models) - set(MODELS))
@@ -77,6 +88,13 @@ class ExperimentConfig:
             raise ConfigError(
                 f"Unknown defence {self.defence!r}; choose from {list(DEFENCES)}"
             )
+        if self.attempted not in ATTEMPTED_TREATMENTS:
+            raise ConfigError(
+                f"Unknown Attempted treatment {self.attempted!r}; "
+                f"choose from {list(ATTEMPTED_TREATMENTS)}"
+            )
+        if self.attempted != "benign" and self.dataset != CICIDS2017:
+            raise ConfigError("Only CIC-IDS2017 has Attempted flows")
 
 
 def load_config(path: Path) -> ExperimentConfig:
@@ -102,4 +120,5 @@ def load_config(path: Path) -> ExperimentConfig:
         target_fprs=tuple(float(fpr) for fpr in raw["target_fprs"]),
         defence=str(raw.get("defence", "none")),
         dataset=str(raw.get("dataset", CICIDS2017)),
+        attempted=str(raw.get("attempted", "benign")),
     )

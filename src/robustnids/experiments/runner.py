@@ -142,6 +142,11 @@ def train_and_evaluate(
     features = frame[columns]
     is_attack = frame["is_attack"].to_numpy()
     train, validation, test = (split.partition == p for p in (TRAIN, VALIDATION, TEST))
+    if config.attempted == "excluded":
+        # Decision 0012: Attempted flows leave every partition, so they neither
+        # train the model nor set or test the thresholds.
+        kept = ~frame["attempted"].to_numpy()
+        train, validation, test = train & kept, validation & kept, test & kept
 
     train_features, train_labels = features[train], is_attack[train]
     if extra_training is not None and len(extra_training):
@@ -173,6 +178,7 @@ def train_and_evaluate(
         "split": split.name,
         "split_params": split.metadata["params"],
         "feature_set": config.feature_set,
+        "attempted": config.attempted,
         "partition_sizes": {
             "train": int(train.sum()),
             "extra_training": 0 if extra_training is None else len(extra_training),

@@ -210,3 +210,66 @@ def test_e05_and_e06_configurations_pair_each_defence_with_both_evaluations() ->
         "adversarial_training",
     }
     assert pairs["b"]["E05"].feature_set == "invariant"
+
+
+def _augmentation_choices(flows, split, seed=1):
+    chosen = defences.training_attacks(flows, split, seed)
+    allowed = defences.allowed_pairs(chosen)
+    return chosen, defences.random_choices(allowed, np.random.default_rng(seed))
+
+
+def test_duplication_adds_the_flows_augmentation_would_perturb_unchanged(
+    capture,
+) -> None:
+    flows, split = capture
+    chosen, choices = _augmentation_choices(flows, split)
+    augmented, _ = defences.apply_choices(chosen, choices)
+
+    added, counts = defences.duplicated(chosen, choices)
+
+    assert counts["added"] == len(augmented) > 0
+    assert sorted(added.index) == sorted(augmented.index)
+    pd.testing.assert_frame_equal(added, chosen.loc[added.index])
+
+
+def test_jitter_changes_each_feature_by_the_augmented_amount_with_a_random_sign(
+    capture,
+) -> None:
+    flows, split = capture
+    chosen, choices = _augmentation_choices(flows, split)
+    augmented, _ = defences.apply_choices(chosen, choices)
+    columns = COLUMNS
+
+    added, counts = defences.jittered(
+        chosen, choices, columns, np.random.default_rng(0)
+    )
+
+    original = chosen.loc[added.index, columns].to_numpy(dtype=float)
+    change = augmented.loc[added.index, columns].to_numpy(dtype=float) - original
+    moved = added[columns].to_numpy(dtype=float) - original
+    upward, downward = np.isclose(moved, change), np.isclose(moved, -change)
+    clipped = np.isclose(added[columns].to_numpy(dtype=float), 0.0)
+    assert counts["added"] == len(augmented)
+    assert (upward | downward | clipped).all()
+    assert (added[columns].to_numpy(dtype=float)[original >= 0] >= 0).all()
+    changed = change != 0
+    assert upward[changed].any() and downward[changed].any()  # both signs occur
+
+
+@pytest.mark.parametrize("control", ["duplication", "jitter"])
+def test_controls_add_as_many_training_flows_as_augmentation(
+    capture, control: str
+) -> None:
+    flows, split = capture
+    augmented, _ = defences.train(
+        _config(defence="augmentation"), "xgboost", 1, flows, split
+    )
+    record, _ = defences.train(_config(defence=control), "xgboost", 1, flows, split)
+
+    assert record["defence"]["name"] == control
+    assert record["defence"]["added"] == augmented["defence"]["added"] > 0
+    assert record["partition_sizes"] == augmented["partition_sizes"]
+    assert (
+        record["test"]["all"]["ranking"]["flows"]
+        == augmented["test"]["all"]["ranking"]["flows"]
+    )

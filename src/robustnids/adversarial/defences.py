@@ -11,7 +11,17 @@ flows to the training data and retrain from scratch:
 
 Both use the same flows: at most ``FLOWS_PER_FAMILY`` malicious training flows
 per family, sampled with the run's seed, so the two differ only in how the
-perturbation is chosen. Only the training partition is ever perturbed for
+perturbation is chosen.
+
+Two controls for augmentation (decision 0012) add the same number of copies of
+the same flows, so that a difference from augmentation is due to the
+perturbations themselves rather than to more attack flows:
+
+- **Duplication** adds each flow augmentation would perturb, unchanged.
+- **Jitter** adds each flow with the same feature changes as its augmented copy,
+  each with a random sign: the same amount of change, in no physically
+  meaningful direction. Jittered flows are not valid attacks and are not
+  checked by the constraint validator. Only the training partition is ever perturbed for
 training; validation and test flows are not, and thresholds are still chosen on
 validation benign flows. Every added flow passes the constraint validator.
 
@@ -120,6 +130,41 @@ def apply_choices(
     }
 
 
+def duplicated(
+    flows: pd.DataFrame, choices: np.ndarray
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Unchanged copies of the flows that augmentation would perturb."""
+    added = flows.iloc[np.flatnonzero(choices >= 0)]
+    return added, {"unreachable": int((choices < 0).sum()), "added": len(added)}
+
+
+def jittered(
+    flows: pd.DataFrame,
+    choices: np.ndarray,
+    columns: list[str],
+    rng: np.random.Generator,
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Copies changed by the augmented copies' amounts, each with a random sign.
+
+    For each flow and feature, the change ``augmented - original`` is applied
+    with a sign drawn at random. Features that cannot be negative stay at zero
+    or above.
+    """
+    augmented, counts = apply_choices(flows, choices)
+    original = flows.loc[augmented.index, columns].to_numpy(dtype=float)
+    change = augmented[columns].to_numpy(dtype=float) - original
+    signs = rng.choice(np.array([-1.0, 1.0]), size=change.shape)
+    values = original + signs * change
+    values = np.where(original >= 0, np.maximum(values, 0.0), values)
+    added = augmented.copy()
+    added[columns] = values
+    return added, {
+        "unreachable": counts["unreachable"],
+        "added": len(added),
+        "features_changed": int((change != 0).any(axis=0).sum()),
+    }
+
+
 def train(
     config: ExperimentConfig,
     model_name: str,
@@ -138,7 +183,8 @@ def train(
     started = time.perf_counter()
     flows = training_attacks(frame, split, seed)
     details: dict[str, object] = {"name": config.defence}
-    if config.defence == "augmentation":
+    if config.defence in ("augmentation", "duplication", "jitter"):
+        # The controls draw exactly the choices augmentation draws (decision 0012).
         choices = random_choices(allowed_pairs(flows), np.random.default_rng(seed))
     elif config.defence == "adversarial_training":
         base_record, base = runner.train_and_evaluate(
@@ -157,8 +203,16 @@ def train(
         choices = worst_case_choices(base, flows, columns)
     else:
         raise ValueError(f"Unknown defence {config.defence!r}")
-    extra, counts = apply_choices(flows, choices)
-    if counts["invalid_perturbations"]:
+    if config.defence == "duplication":
+        extra, counts = duplicated(flows, choices)
+    elif config.defence == "jitter":
+        columns = list(feature_columns(config.feature_set))
+        extra, counts = jittered(
+            flows, choices, columns, np.random.default_rng([seed, 1])
+        )
+    else:
+        extra, counts = apply_choices(flows, choices)
+    if counts.get("invalid_perturbations"):
         logger.warning(
             "%d perturbed training flows failed the validator and were dropped",
             counts["invalid_perturbations"],
