@@ -1,6 +1,6 @@
 # Defences and their evaluation (Milestone 7, RQ4 and RQ5)
 
-**Status:** Accepted (8 December 2026), with the decisions in section 8.
+**Status:** Accepted (8 December 2026), with the decisions in section 9.
 
 RQ4 asks which defences improve robustness and whether they also help on unseen attack
 families. RQ5 asks what they cost. The headline hypothesis, to test rather than assume:
@@ -137,14 +137,27 @@ How the design above is carried out in code (`src/robustnids/adversarial/defence
   with review thresholds on the E06 splits, a few hours beyond the estimate in
   section 4.
 
-## 7. Out of scope
+## 7. Controls for augmentation (decision 0012)
+
+Augmentation adds about 65,000 training attacks, so an effect it has could come from
+the extra flows rather than from the perturbations. Two controls add the same flows,
+chosen by the same draw, in the same number:
+
+- **Duplication** (E10a) adds them unchanged.
+- **Jitter** (E10b) adds each with the same feature changes as its augmented copy,
+  each with a random sign: as much change, in no physically meaningful direction.
+
+If a control matches augmentation, augmentation's effect is not evidence for the threat
+model's perturbations.
+
+## 8. Out of scope
 
 - Defences against attackers outside the threat model (adding packets, changing flags).
 - Certified robustness, and adversarial training with several rounds.
 - Tuning hyperparameters for the defended models; they keep the baseline
   configurations so that differences come from the defence.
 
-## 8. Decisions at review
+## 9. Decisions at review
 
 1. All four defences are run; D2 makes D1's result interpretable at little cost.
 2. D1's training-set attack is capped at 20,000 flows per family.
