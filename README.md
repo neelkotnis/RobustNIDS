@@ -6,6 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/neelkotnis/RobustNIDS)](https://github.com/neelkotnis/RobustNIDS/releases)
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue)](.python-version)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25427370.svg)](https://doi.org/10.5281/zenodo.25427370)
 
 Machine-learning intrusion detectors often report near-perfect scores on benchmark
 datasets. RobustNIDS measures how much of that performance survives once evaluation
@@ -269,7 +270,10 @@ reports/              Generated audits, split summaries and experiment records
 
 The code is released under the [MIT licence](LICENSE). To cite the software or its
 evaluation splits, use the metadata in [CITATION.cff](CITATION.cff); GitHub shows it
-under "Cite this repository".
+under "Cite this repository". Every release is archived on Zenodo:
+[10.5281/zenodo.25427370](https://doi.org/10.5281/zenodo.25427370) always resolves to the
+latest version, and each version has its own DOI (1.0.1 is
+[10.5281/zenodo.25427371](https://doi.org/10.5281/zenodo.25427371)).
 
 ## Datasets
 
