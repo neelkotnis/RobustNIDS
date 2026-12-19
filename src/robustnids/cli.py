@@ -250,6 +250,16 @@ def _compare_runs(args: argparse.Namespace) -> int:
     return EXIT_OK if reproduced == len(comparisons) else EXIT_VERIFICATION_FAILED
 
 
+def _figures(args: argparse.Namespace) -> int:
+    try:
+        from robustnids import figures
+    except ImportError as error:  # pragma: no cover - only without the extra
+        raise ValueError(f"{error}. Install the figures extra (uv sync)") from None
+    for path in figures.write_all(args.reports_dir, args.configs_dir, args.out_dir):
+        logger.info("Wrote %s", path)
+    return EXIT_OK
+
+
 def _check_assumptions(args: argparse.Namespace) -> int:
     summary_path = args.processed_dir / ingest.SUMMARY_FILENAME
     source_sha256 = json.loads(summary_path.read_text(encoding="utf-8"))[
@@ -639,6 +649,18 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     serve.add_argument("--port", type=int, default=8000)
     serve.set_defaults(handler=_serve)
+
+    figures_parser = commands.add_parser(
+        "figures", help="draw the README and report figures from the run records"
+    )
+    figures_parser.add_argument(
+        "--reports-dir", type=Path, default=DEFAULT_EXPERIMENTS_DIR
+    )
+    figures_parser.add_argument(
+        "--configs-dir", type=Path, default=Path("configs/experiments")
+    )
+    figures_parser.add_argument("--out-dir", type=Path, default=Path("docs/images"))
+    figures_parser.set_defaults(handler=_figures)
 
     dashboard = commands.add_parser(
         "dashboard", help="run the dashboard (results, scoring and evasion)"

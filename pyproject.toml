@@ -1,6 +1,6 @@
 [project]
 name = "robustnids"
-version = "0.1.0"
+version = "1.0.0"
 description = "Adversarially robust and generalisable machine learning for network intrusion detection."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
@@ -24,12 +24,17 @@ serve = [
     "uvicorn>=0.56.0",
 ]
 
+# Figures for the README and the report, drawn from the run records.
+figures = [
+    "matplotlib>=3.11.2",
+]
+
 [project.scripts]
 robustnids = "robustnids.cli:main"
 
 [dependency-groups]
 dev = [
-    "robustnids[serve]",
+    "robustnids[serve,figures]",
     "httpx2>=2.18.1",  # FastAPI's test client
     "hypothesis>=6.100",
     "pytest>=8.3",
