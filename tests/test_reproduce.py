@@ -128,3 +128,67 @@ def test_seeds_option_runs_only_those_seeds(monkeypatch, tmp_path: Path) -> None
     assert cli.main([*base, "--seeds", "42"]) == cli.EXIT_OK
     assert captured["seeds"] == (42,)
     assert cli.main([*base, "--seeds", "7"]) == cli.EXIT_ERROR
+
+
+def _older(record: dict) -> dict:
+    """The record as Milestones 4 to 6 wrote it, before calibration and defences."""
+    older = copy.deepcopy(record)
+    older.pop("calibration", None)
+    older.pop("defence", None)
+    older["partition_sizes"].pop("extra_training", None)
+    return older
+
+
+def _newer(record: dict) -> dict:
+    """The record as the pipeline writes it now, with no defence."""
+    newer = copy.deepcopy(record)
+    newer["calibration"] = {"method": "isotonic", "test_brier_raw": 0.01}
+    newer["defence"] = {"name": "none"}
+    newer["partition_sizes"]["extra_training"] = 0
+    return newer
+
+
+def test_fields_an_older_record_predates_are_accepted_and_listed(record) -> None:
+    rerun = _newer(record)
+    rerun["defence"] = {"name": "none"}
+    rerun["partition_sizes"]["extra_training"] = 0
+    added: list[str] = []
+    assert reproduce.differences(_older(record), rerun, added=added) == []
+    assert sorted(added) == [
+        "calibration",
+        "defence",
+        "partition_sizes/extra_training",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        (lambda r: r.update(defence={"name": "augmentation", "added": 10}), "defence"),
+        (lambda r: r["partition_sizes"].update(extra_training=5), "extra_training"),
+        (lambda r: r.update(unexpected=1), "unexpected"),
+    ],
+)
+def test_newer_fields_that_change_the_run_are_differences(
+    record, change, field
+) -> None:
+    rerun = copy.deepcopy(record)
+    rerun["defence"] = {"name": "none"}
+    rerun["partition_sizes"]["extra_training"] = 0
+    change(rerun)
+    found = reproduce.differences(_older(record), rerun, added=[])
+    assert any(field in difference for difference in found)
+
+
+def test_records_stored_directly_under_runs_are_paired(record, tmp_path: Path) -> None:
+    reference, rerun = tmp_path / "reference", tmp_path / "rerun"
+    _write(reference, _older(record), "E04/runs/xgboost_seed42.json")
+    _write(rerun, _newer(record))
+
+    [comparison] = reproduce.compare_dirs(reference, rerun)
+    assert comparison.reproduced
+    report = reproduce.render_report([comparison])
+    assert "## Fields the committed records predate" in report
+    assert "| E04 | `calibration`, `defence`, `partition_sizes/extra_training` |" in (
+        report
+    )
