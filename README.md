@@ -8,7 +8,7 @@
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 
 Machine-learning intrusion detectors often report near-perfect scores on benchmark
-datasets. This project examines how much of that performance survives once evaluation
+datasets. This study examines how much of that performance survives once evaluation
 leakage is removed, when the detector meets later traffic or attack families it never
 saw in training, and when an attacker makes constrained changes to flow statistics. It
 then measures whether defensive techniques improve robustness, and what they cost in
@@ -85,8 +85,8 @@ Details, ranges and caveats are in [docs/RESULTS.md](docs/RESULTS.md).
 | RQ5 | What trade-offs exist between detection quality, false alarms, robustness and inference cost? |
 
 The full research brief, including positioning against recent work, is in
-[docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md). Planned milestones are in
-[docs/ROADMAP.md](docs/ROADMAP.md).
+[docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md). How the work was staged, from the data
+audit to the release, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Setup
 
