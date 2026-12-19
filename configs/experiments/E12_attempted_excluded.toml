@@ -1,0 +1,22 @@
+# Decision 0012: sensitivity to decision 0004. Flows labelled Attempted (an
+# attack tool connected but delivered no effective payload) leave every
+# partition instead of counting as benign, so they no longer train the model
+# or set the thresholds.
+id = "E12"
+title = "Attempted flows excluded from training, thresholds and test"
+research_question = "RQ2"
+splits = [
+    "time_block",
+    "loo_brute_force",
+    "loo_dos",
+    "loo_ddos",
+    "loo_port_scan",
+    "loo_botnet",
+    "loo_web_attack",
+    "day_forward",
+]
+feature_set = "behavioural"
+attempted = "excluded"
+models = ["logreg", "random_forest", "xgboost", "mlp"]
+seeds = [42, 43, 44]
+target_fprs = [0.01, 0.001, 0.0001]

@@ -1,0 +1,21 @@
+# Decision 0012: control for perturbation augmentation (D2). Adds the same
+# training attacks with the same feature changes as D2's copies, each with a
+# random sign: as much change, in no physically meaningful direction.
+id = "E10b"
+title = "Augmentation control: copies jittered by the augmentation's amounts"
+research_question = "RQ4"
+splits = [
+    "time_block",
+    "loo_brute_force",
+    "loo_dos",
+    "loo_ddos",
+    "loo_port_scan",
+    "loo_botnet",
+    "loo_web_attack",
+    "day_forward",
+]
+feature_set = "behavioural"
+defence = "jitter"
+models = ["logreg", "random_forest", "xgboost", "mlp"]
+seeds = [42, 43, 44]
+target_fprs = [0.01, 0.001, 0.0001, 0.02, 0.06]
