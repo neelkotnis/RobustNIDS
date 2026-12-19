@@ -233,3 +233,13 @@ def test_an_impossible_interval_is_a_difference(record) -> None:
         "test/all/operating_points/fpr_0.01/families/dos/recall_low: "
         "not in the committed record"
     ]
+
+
+@pytest.mark.parametrize("bound", [1.0000000000000002, -2.7755575615628914e-17])
+def test_interval_bounds_may_round_past_zero_and_one(record, bound) -> None:
+    rerun = _newer(record)
+    rerun["test"]["all"]["operating_points"]["fpr_0.01"]["families"]["dos"][
+        "recall_high"
+    ] = bound
+    older = _without_milestone5_fields(record)
+    assert reproduce.differences(older, rerun, added=[]) == []

@@ -51,17 +51,28 @@ SCORE_KEYS = frozenset(
 )
 MAX_LISTED = 20  # differences listed per run; the rest are counted
 
+
+def _a_proportion(value: object) -> bool:
+    """A number in [0, 1], allowing for rounding at either end."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and -THRESHOLD_TOLERANCE <= value <= 1 + THRESHOLD_TOLERANCE
+    )
+
+
 # Fields added to every record after some records were committed, and the rerun
 # values that show the rerun is still the same run as the older record. "*"
 # matches any one key (a split, threshold or family).
 ADDED_LATER: dict[tuple[str, ...], Callable[[object], bool]] = {
     # Milestone 5: confidence intervals on each family's recall, and a per-day
-    # breakdown of the test partition; both are extra measurements.
+    # breakdown of the test partition; both are extra measurements. A Wilson
+    # bound at 0 or 1 can come out a rounding error beyond it (1.0000000000000002).
     ("test", "*", "operating_points", "*", "families", "*", "recall_low"): lambda v: (
-        isinstance(v, int | float) and 0 <= v <= 1
+        _a_proportion(v)
     ),
     ("test", "*", "operating_points", "*", "families", "*", "recall_high"): lambda v: (
-        isinstance(v, int | float) and 0 <= v <= 1
+        _a_proportion(v)
     ),
     ("test", "by_day"): lambda value: isinstance(value, dict),
     # Milestone 7: calibration is an extra measurement; a run without a defence
