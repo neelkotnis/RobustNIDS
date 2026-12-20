@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1.0 (20 December 2026)
+
+Controls requested in review of the paper's first version (decision 0012). The served
+model is unchanged; the model files attached to 1.0.0 apply to this version as well.
+
+### Added
+
+- Two controls for perturbation augmentation: `defence = "duplication"` adds the same
+  training attacks unchanged, and `defence = "jitter"` changes each by augmentation's
+  amount with a random sign.
+- An `attempted` setting (`"benign"`, the default, or `"excluded"`) that removes
+  CIC-IDS2017's Attempted flows from every partition; every run record names it.
+- Experiments E10a and E10b (the two controls), E11 (a 0.01% false-positive rate) and
+  E12 (Attempted flows excluded), 384 runs.
+
+### Results
+
+- On unseen families, randomly jittered copies raise the random forest's mean recall
+  to 0.78, against 0.81 with augmentation, so augmentation's gain there is no longer
+  attributed to its perturbations. Its effect against evasion is unchanged.
+- At 0.01%, the tree ensembles and the MLP keep 0.97–0.99 recall on the time-block
+  split; mean recall on held-out families falls to 0.04–0.17 and to zero on the
+  day-forward split.
+- E11 reproduces E02 and E03 exactly at 1% and 0.1%.
+- Excluding Attempted flows raises the random forest's recall on held-out web attacks
+  from 0.25–0.55 to 0.94–0.96.
+
+### Changed
+
+- The README and the headline figure describe the day-forward split as a test on
+  attack families never seen in training, and the evasion result as holding within
+  the attack budget.
+
 ## 1.0.1 (20 December 2026)
 
 A documentation and metadata release. The code, the results and the served model are

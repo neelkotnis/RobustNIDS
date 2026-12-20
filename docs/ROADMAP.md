@@ -142,12 +142,15 @@ not when code merely exists.
 
 ## M11 Controls for the paper
 
-Status: In progress. Answers a review of the paper draft before its first version
+Status: Complete. Answers a review of the paper draft before its first version
 (decision 0012).
 
 - [x] Decision 0012 fixes the controls and how their results will be read before any
   run.
-- [ ] E10a and E10b: augmentation controls (unchanged duplicates, jittered copies).
-- [ ] E11: the undefended models at a 0.01% false-positive rate.
-- [ ] E12: Attempted flows excluded from every partition.
-- [ ] Results written into `docs/RESULTS.md` and the paper's first version.
+- [x] E10a and E10b: augmentation controls (unchanged duplicates, jittered copies).
+  Jittered copies match augmentation on unseen families, so its gain there is not
+  attributed to the perturbations.
+- [x] E11: the undefended models at a 0.01% false-positive rate. Reproduces E02 and
+  E03 exactly at 1% and 0.1%.
+- [x] E12: Attempted flows excluded from every partition.
+- [x] Results written into `docs/RESULTS.md` and the paper's first version.
