@@ -7,6 +7,7 @@
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue)](.python-version)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25427370.svg)](https://doi.org/10.5281/zenodo.25427370)
+[![Preprint](https://img.shields.io/badge/preprint-10.5281%2Fzenodo.25449435-blue)](https://doi.org/10.5281/zenodo.25449435)
 
 Machine-learning intrusion detectors often report near-perfect scores on benchmark
 datasets. RobustNIDS measures how much of that performance survives when duplicate flows and
@@ -22,6 +23,12 @@ and traceable to the commit, data hash and configuration that produced it. Rerun
 a fresh clone, 126 of 129 sampled runs reproduce their committed records exactly, and
 the other three differ only in the sixth decimal place of one ranking metric
 ([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)).
+
+**Paper:** N. Kotnis, *Beyond Near-Perfect Scores: Leakage Controls, Unseen Attack
+Families and Constrained Evasion in Machine-Learning Network Intrusion Detection*,
+preprint, 2026,
+[doi:10.5281/zenodo.25449435](https://doi.org/10.5281/zenodo.25449435). It describes
+release 1.1.1.
 
 ![Recall of four detectors on CIC-IDS2017: 0.97 to 1.00 on the benchmark split, 0.18 to 0.66 on attack families never seen in training, 0.00 to 0.14 on the day-forward split, whose test days hold only unseen families, and 0.49 to 1.00 under constrained evasion](docs/images/headline.png)
 
@@ -272,8 +279,9 @@ reports/              Generated audits, split summaries and experiment records
 
 ## Licence and citation
 
-The code is released under the [MIT licence](LICENSE). To cite the software or its
-evaluation splits, use the metadata in [CITATION.cff](CITATION.cff); GitHub shows it
+The code is released under the [MIT licence](LICENSE). To cite the study, cite the
+[preprint](https://doi.org/10.5281/zenodo.25449435); to cite the software or its
+evaluation splits, use the metadata in [CITATION.cff](CITATION.cff), which GitHub shows
 under "Cite this repository". Every release is archived on Zenodo:
 [10.5281/zenodo.25427370](https://doi.org/10.5281/zenodo.25427370) always resolves to the
 latest version, and each version has its own DOI (1.1.0 is
