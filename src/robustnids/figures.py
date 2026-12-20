@@ -28,7 +28,7 @@ INK, MUTED, GRID = "#191919", "#5f5f5f", "#e6e6e6"
 QUESTIONS = (
     ("benchmark", "Benchmark split\n(time-block)"),
     ("unseen", "Attack family never\nseen in training"),
-    ("later", "Later days\n(trained on Mon–Tue)"),
+    ("later", "Day-forward split\n(only unseen families)"),
     ("evasion", "Under evasion\n(10× slower, 1 KB padding)"),
 )
 
@@ -139,7 +139,7 @@ def headline_figure(data: pd.DataFrame, path: Path) -> Path:
         labelcolor=INK,
     )
     figure.suptitle(
-        "Near-perfect on the benchmark split; not on new attacks or later traffic",
+        "Near-perfect on the benchmark split; not on attack families never seen",
         x=0.07,
         ha="left",
         fontsize=15,
