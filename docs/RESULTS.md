@@ -124,6 +124,14 @@ mean to be meaningful.
 | Web attack | 104 (0.04%) | 0.00 / 0.04 / 0.07 | 0.25 / 0.55 / 0.44 | 0.12 / 0.43 / 0.77 | 0.00 / 0.09 / 0.08 |
 | Port scan | 230,833 (48–49%) | 0.00 / 0.00 / 0.00 | 0.35 / 0.35 / 0.02 | 0.00 / 0.00 / 0.00 | 0.00 / 0.00 / 0.00 |
 
+Attempted flows count as benign (decision 0004), so each held-out family's own
+Attempted flows stay in training as benign traffic. For botnet (4,067 Attempted
+against 736 effective flows) and web attacks (1,952 against 104) this is large, so
+those two rows partly measure the labelling rather than novelty; E12 repeats them
+with Attempted flows removed. DDoS and port scans have none, brute force 39 and DoS
+5,876 against 171,634, so those four rows are the cleaner tests
+([counts](../reports/paper/tables.md)).
+
 What this shows:
 
 1. **Whether a new family is detected depends mostly on the family.** DDoS is caught
@@ -408,7 +416,9 @@ What this shows:
 2. **Augmentation and adversarial training make the random forest generalise better.**
    Recall on held-out web attacks rises from 0.25–0.55 to 0.86–0.99 in every seed
    (95% Wilson intervals 0.18–0.34 without a defence and 0.78–0.91 at worst with
-   one, on 104 flows); botnet becomes more consistent under adversarial training
+   one, on 104 flows), although E10 and E12 show that both controls, and removing
+   Attempted flows, do much the same for web attacks, so this is not an effect of the
+   defences; botnet becomes more consistent under adversarial training
    (0.85–0.97). Its mean over the 18 runs rises from 0.66 to 0.81–0.82, with at most
    one run worse. E10 tested whether the perturbations are the cause: randomly
    jittered copies of the same attacks reach 0.78, so this gain is not evidence for
@@ -542,7 +552,7 @@ What this shows:
    physically meaningful perturbations. Unchanged duplicates alone give 0.746, more
    than half of the gain. E06's reading that perturbed copies "cover some of the space
    where new families fall" is withdrawn.
-2. **One family responds only to augmentation (exploratory).** Held-out brute force
+2. **One family responds only to augmentation (exploratory, post hoc).** Held-out brute force
    rises to 0.86 and 0.99 under augmentation in two of three seeds and stays at
    0.57–0.59 under both controls, as without a defence.
 3. **Random jitter, not augmentation, finds port scans (exploratory).** The random
@@ -559,8 +569,8 @@ What this shows:
 6. **Three seeds cannot rank the changes that do help.** E12 below shows that removing
    0.6% of the training rows moves the random forest's mean by 0.11, and single runs by
    up to 0.84. Duplicates, jitter and augmentation (0.75–0.81) are within that range of
-   each other; only the port-scan and brute-force patterns, consistent across seeds,
-   are larger than it.
+   each other. Only the port-scan pattern (every seed) and the brute-force pattern
+   (two of three seeds) are larger than it; the breakdown by family is post hoc.
 
 ### E11: a 0.01% false-positive rate
 

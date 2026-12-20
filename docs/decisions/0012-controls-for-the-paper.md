@@ -4,8 +4,8 @@
 
 ## Context
 
-A review of the paper draft found three results that the existing experiments cannot
-support as stated:
+Three results in the paper draft cannot be supported as stated by the existing
+experiments:
 
 1. **Perturbation augmentation (D2)** raises the random forest's mean recall on
    held-out families from 0.66 to 0.81 (E06c). D2 adds about 65,000 training attacks,

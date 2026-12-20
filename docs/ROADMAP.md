@@ -142,8 +142,7 @@ not when code merely exists.
 
 ## M11 Controls for the paper
 
-Status: Complete. Answers a review of the paper draft before its first version
-(decision 0012).
+Status: Complete. Controls added before the paper's first version (decision 0012).
 
 - [x] Decision 0012 fixes the controls and how their results will be read before any
   run.

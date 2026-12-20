@@ -1,6 +1,6 @@
 # RobustNIDS
 
-**Adversarially Robust and Generalisable Machine Learning for Network Intrusion Detection**
+**Leakage-Controlled Evaluation of Machine-Learning Network Intrusion Detectors on Unseen Attack Families and under Constrained Evasion**
 
 [![CI](https://github.com/neelkotnis/RobustNIDS/actions/workflows/ci.yml/badge.svg)](https://github.com/neelkotnis/RobustNIDS/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/neelkotnis/RobustNIDS)](https://github.com/neelkotnis/RobustNIDS/releases)
@@ -276,8 +276,8 @@ The code is released under the [MIT licence](LICENSE). To cite the software or i
 evaluation splits, use the metadata in [CITATION.cff](CITATION.cff); GitHub shows it
 under "Cite this repository". Every release is archived on Zenodo:
 [10.5281/zenodo.25427370](https://doi.org/10.5281/zenodo.25427370) always resolves to the
-latest version, and each version has its own DOI (1.0.1 is
-[10.5281/zenodo.25427371](https://doi.org/10.5281/zenodo.25427371)).
+latest version, and each version has its own DOI (1.1.0 is
+[10.5281/zenodo.25447409](https://doi.org/10.5281/zenodo.25447409)).
 
 ## Datasets
 
