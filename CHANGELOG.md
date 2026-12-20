@@ -1,8 +1,22 @@
 # Changelog
 
+## 1.1.1 (20 December 2026)
+
+Documentation and metadata. Code, results and the served model are unchanged; the
+model files attached to 1.0.0 apply to this version as well.
+
+- `scripts/paper_tables.py` writes `reports/paper/tables.md` from the committed run
+  records and audit tables: Attempted flows per held-out family, held-out recall under
+  both labellings, augmentation and its controls for all four models with medians,
+  and recall at three false-positive rates.
+- The title no longer claims robustness or generalisation the results do not show.
+- RESULTS.md marks which held-out families are clean tests (DDoS, port scan and,
+  nearly, brute force and DoS) and which partly measure the Attempted labelling
+  (botnet, web attack); the family breakdown of E10 is labelled post hoc.
+
 ## 1.1.0 (20 December 2026)
 
-Controls requested in review of the paper's first version (decision 0012). The served
+Controls added before the paper's first version (decision 0012). The served
 model is unchanged; the model files attached to 1.0.0 apply to this version as well.
 
 ### Added
