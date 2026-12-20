@@ -1,0 +1,956 @@
+{
+  "experiment": "E10b",
+  "model": "mlp",
+  "seed": 43,
+  "split": "time_block",
+  "split_params": {
+    "seed": 43,
+    "block_minutes": 5,
+    "fractions": [
+      0.7,
+      0.15,
+      0.15
+    ]
+  },
+  "feature_set": "behavioural",
+  "attempted": "benign",
+  "partition_sizes": {
+    "train": 1512867,
+    "extra_training": 65377,
+    "validation": 274693,
+    "test": 312416
+  },
+  "thresholds": {
+    "fpr_0.01": 0.005815492011606693,
+    "fpr_0.001": 0.34616509079933167,
+    "fpr_0.0001": 0.996749997138977,
+    "fpr_0.02": 0.0016679618274793029,
+    "fpr_0.06": 0.0005810260190628469
+  },
+  "training": {
+    "n_epochs": 7.0,
+    "best_holdout_loss": 0.0023016040213406086,
+    "final_holdout_loss": 0.0023227601777762175,
+    "max_epochs": 20.0
+  },
+  "timing": {
+    "fit_seconds": 85.68555719999858,
+    "predict_ms_per_10k_flows": 39.064999871928755
+  },
+  "validation": {
+    "flows": 274693,
+    "attacks": 36261,
+    "prevalence": 0.1320055480117804,
+    "roc_auc": 0.9999197490244779,
+    "pr_auc": 0.9997749535483424,
+    "brier": 0.0007294939027617648
+  },
+  "calibration": {
+    "method": "isotonic",
+    "fitted_on": "validation",
+    "test_brier_raw": 0.0005500581905910572,
+    "test_brier_calibrated": 0.0005646251182190279
+  },
+  "test": {
+    "all": {
+      "ranking": {
+        "flows": 312416,
+        "attacks": 72840,
+        "prevalence": 0.233150670900338,
+        "roc_auc": 0.999959824198249,
+        "pr_auc": 0.9999090066795325,
+        "brier": 0.0005500581905910572
+      },
+      "operating_points": {
+        "fpr_0.01": {
+          "threshold": 0.005815492011606693,
+          "true_positives": 72797,
+          "false_positives": 2702,
+          "false_negatives": 43,
+          "true_negatives": 236874,
+          "recall": 0.9994096650192202,
+          "precision": 0.9642114465092253,
+          "f1": 0.981495088951658,
+          "false_positive_rate": 0.011278258256252713,
+          "false_positives_per_10k_benign": 112.78258256252712,
+          "mcc": 0.9760062853394791,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 188,
+              "recall": 0.94,
+              "recall_low": 0.8980673646931491,
+              "recall_high": 0.9653481500987285
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1042,
+              "recall": 0.9961759082217974,
+              "recall_low": 0.9902086491538182,
+              "recall_high": 0.9985119349800169
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5894,
+              "recall": 0.99712400609034,
+              "recall_low": 0.9953987085677829,
+              "recall_high": 0.9982035545934147
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45923,
+              "recall": 0.999978224893302,
+              "recall_low": 0.9998766529288705,
+              "recall_high": 0.9999961562475135
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 2,
+              "recall": 1.0,
+              "recall_low": 0.34237195288961925,
+              "recall_high": 1.0
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 5,
+              "recall": 1.0,
+              "recall_low": 0.5655085052479191,
+              "recall_high": 1.0000000000000002
+            },
+            "port_scan": {
+              "flows": 19730,
+              "detected": 19721,
+              "recall": 0.99954384186518,
+              "recall_low": 0.9991331994409353,
+              "recall_high": 0.9997599912290455
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.001": {
+          "threshold": 0.34616509079933167,
+          "true_positives": 72750,
+          "false_positives": 141,
+          "false_negatives": 90,
+          "true_negatives": 239435,
+          "recall": 0.9987644151565074,
+          "precision": 0.9980656048071779,
+          "f1": 0.9984148877040575,
+          "false_positive_rate": 0.0005885397535646308,
+          "false_positives_per_10k_benign": 5.885397535646309,
+          "mcc": 0.9979328386880039,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 182,
+              "recall": 0.91,
+              "recall_low": 0.8622332538615105,
+              "recall_high": 0.9423130212854665
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1021,
+              "recall": 0.9760994263862333,
+              "recall_low": 0.9649550281288587,
+              "recall_high": 0.9837595208088096
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5890,
+              "recall": 0.9964473016410083,
+              "recall_low": 0.9945746439132985,
+              "recall_high": 0.997675089367809
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45923,
+              "recall": 0.999978224893302,
+              "recall_low": 0.9998766529288705,
+              "recall_high": 0.9999961562475135
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 0,
+              "recall": 0.0,
+              "recall_low": 0.0,
+              "recall_high": 0.6576280471103807
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 3,
+              "recall": 0.6,
+              "recall_low": 0.23071993220883708,
+              "recall_high": 0.8823817688407467
+            },
+            "port_scan": {
+              "flows": 19730,
+              "detected": 19709,
+              "recall": 0.9989356310187532,
+              "recall_low": 0.9983732989034518,
+              "recall_high": 0.9993037068752911
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.0001": {
+          "threshold": 0.996749997138977,
+          "true_positives": 72382,
+          "false_positives": 29,
+          "false_negatives": 458,
+          "true_negatives": 239547,
+          "recall": 0.993712246018671,
+          "precision": 0.9995995083619892,
+          "f1": 0.9966471831519232,
+          "false_positive_rate": 0.0001210471833572645,
+          "false_positives_per_10k_benign": 1.210471833572645,
+          "mcc": 0.9956390963423756,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 5,
+              "recall": 0.025,
+              "recall_low": 0.010724561470787711,
+              "recall_high": 0.05717914415161715
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1017,
+              "recall": 0.9722753346080306,
+              "recall_low": 0.9604662799889796,
+              "recall_high": 0.9806280717684666
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5886,
+              "recall": 0.9957705971916765,
+              "recall_low": 0.9937636695796567,
+              "recall_high": 0.9971335338213606
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45850,
+              "recall": 0.9983886421043463,
+              "recall_low": 0.9979777644527001,
+              "recall_high": 0.9987161450647024
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 0,
+              "recall": 0.0,
+              "recall_low": 0.0,
+              "recall_high": 0.6576280471103807
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 1,
+              "recall": 0.2,
+              "recall_low": 0.03622316096978745,
+              "recall_high": 0.6244717358814613
+            },
+            "port_scan": {
+              "flows": 19730,
+              "detected": 19601,
+              "recall": 0.9934617334009123,
+              "recall_low": 0.9922370811702949,
+              "recall_high": 0.9944942605873078
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.02": {
+          "threshold": 0.0016679618274793029,
+          "true_positives": 72821,
+          "false_positives": 5747,
+          "false_negatives": 19,
+          "true_negatives": 233829,
+          "recall": 0.9997391543108183,
+          "precision": 0.9268531717747683,
+          "f1": 0.9619174680333932,
+          "false_positive_rate": 0.023988212508765486,
+          "false_positives_per_10k_benign": 239.88212508765486,
+          "mcc": 0.9509461478618632,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 195,
+              "recall": 0.975,
+              "recall_low": 0.9428208558483829,
+              "recall_high": 0.9892754385292123
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1046,
+              "recall": 1.0,
+              "recall_low": 0.9963407813140575,
+              "recall_high": 1.0000000000000002
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5906,
+              "recall": 0.9991541194383353,
+              "recall_low": 0.9980212095043173,
+              "recall_high": 0.9996386432971507
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45924,
+              "recall": 1.0,
+              "recall_low": 0.9999163557470551,
+              "recall_high": 0.9999999999999999
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 2,
+              "recall": 1.0,
+              "recall_low": 0.34237195288961925,
+              "recall_high": 1.0
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 5,
+              "recall": 1.0,
+              "recall_low": 0.5655085052479191,
+              "recall_high": 1.0000000000000002
+            },
+            "port_scan": {
+              "flows": 19730,
+              "detected": 19721,
+              "recall": 0.99954384186518,
+              "recall_low": 0.9991331994409353,
+              "recall_high": 0.9997599912290455
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.06": {
+          "threshold": 0.0005810260190628469,
+          "true_positives": 72833,
+          "false_positives": 16146,
+          "false_negatives": 7,
+          "true_negatives": 223430,
+          "recall": 0.9999038989566172,
+          "precision": 0.8185414536014116,
+          "f1": 0.9001785946026115,
+          "false_positive_rate": 0.06739406284435837,
+          "false_positives_per_10k_benign": 673.9406284435837,
+          "mcc": 0.8736525295501646,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 198,
+              "recall": 0.99,
+              "recall_low": 0.9642775148038205,
+              "recall_high": 0.9972533993962251
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1046,
+              "recall": 1.0,
+              "recall_low": 0.9963407813140575,
+              "recall_high": 1.0000000000000002
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5911,
+              "recall": 1.0,
+              "recall_low": 0.9993505151515806,
+              "recall_high": 0.9999999999999999
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45924,
+              "recall": 1.0,
+              "recall_low": 0.9999163557470551,
+              "recall_high": 0.9999999999999999
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 2,
+              "recall": 1.0,
+              "recall_low": 0.34237195288961925,
+              "recall_high": 1.0
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 5,
+              "recall": 1.0,
+              "recall_low": 0.5655085052479191,
+              "recall_high": 1.0000000000000002
+            },
+            "port_scan": {
+              "flows": 19730,
+              "detected": 19725,
+              "recall": 0.9997465788139889,
+              "recall_low": 0.9994068351236848,
+              "recall_high": 0.9998917505100419
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        }
+      }
+    },
+    "unseen_vectors": {
+      "ranking": {
+        "flows": 264967,
+        "attacks": 54004,
+        "prevalence": 0.20381405986405854,
+        "roc_auc": 0.9999537416720241,
+        "pr_auc": 0.9998887489586539,
+        "brier": 0.0005516503041203777
+      },
+      "operating_points": {
+        "fpr_0.01": {
+          "threshold": 0.005815492011606693,
+          "true_positives": 53961,
+          "false_positives": 1565,
+          "false_negatives": 43,
+          "true_negatives": 209398,
+          "recall": 0.9992037626842456,
+          "precision": 0.9718150055829702,
+          "f1": 0.9853190906600932,
+          "false_positive_rate": 0.007418362461663893,
+          "false_positives_per_10k_benign": 74.18362461663894,
+          "mcc": 0.9816457163175898,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 188,
+              "recall": 0.94,
+              "recall_low": 0.8980673646931491,
+              "recall_high": 0.9653481500987285
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1042,
+              "recall": 0.9961759082217974,
+              "recall_low": 0.9902086491538182,
+              "recall_high": 0.9985119349800169
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5894,
+              "recall": 0.99712400609034,
+              "recall_low": 0.9953987085677829,
+              "recall_high": 0.9982035545934147
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45923,
+              "recall": 0.999978224893302,
+              "recall_low": 0.9998766529288705,
+              "recall_high": 0.9999961562475135
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 2,
+              "recall": 1.0,
+              "recall_low": 0.34237195288961925,
+              "recall_high": 1.0
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 5,
+              "recall": 1.0,
+              "recall_low": 0.5655085052479191,
+              "recall_high": 1.0000000000000002
+            },
+            "port_scan": {
+              "flows": 894,
+              "detected": 885,
+              "recall": 0.9899328859060402,
+              "recall_low": 0.9809784026932561,
+              "recall_high": 0.9946948118247613
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.001": {
+          "threshold": 0.34616509079933167,
+          "true_positives": 53922,
+          "false_positives": 123,
+          "false_negatives": 82,
+          "true_negatives": 210840,
+          "recall": 0.9984815939560032,
+          "precision": 0.9977241187898973,
+          "f1": 0.9981027126581459,
+          "false_positive_rate": 0.0005830406279774178,
+          "false_positives_per_10k_benign": 5.830406279774178,
+          "mcc": 0.9976169116603834,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 182,
+              "recall": 0.91,
+              "recall_low": 0.8622332538615105,
+              "recall_high": 0.9423130212854665
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1021,
+              "recall": 0.9760994263862333,
+              "recall_low": 0.9649550281288587,
+              "recall_high": 0.9837595208088096
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5890,
+              "recall": 0.9964473016410083,
+              "recall_low": 0.9945746439132985,
+              "recall_high": 0.997675089367809
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45923,
+              "recall": 0.999978224893302,
+              "recall_low": 0.9998766529288705,
+              "recall_high": 0.9999961562475135
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 0,
+              "recall": 0.0,
+              "recall_low": 0.0,
+              "recall_high": 0.6576280471103807
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 3,
+              "recall": 0.6,
+              "recall_low": 0.23071993220883708,
+              "recall_high": 0.8823817688407467
+            },
+            "port_scan": {
+              "flows": 894,
+              "detected": 881,
+              "recall": 0.9854586129753915,
+              "recall_low": 0.9752803634817928,
+              "recall_high": 0.9914825933693934
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.0001": {
+          "threshold": 0.996749997138977,
+          "true_positives": 53561,
+          "false_positives": 15,
+          "false_negatives": 443,
+          "true_negatives": 210948,
+          "recall": 0.991796903933042,
+          "precision": 0.9997200238912947,
+          "f1": 0.9957427031046663,
+          "false_positive_rate": 7.110251560700217e-05,
+          "false_positives_per_10k_benign": 0.7110251560700217,
+          "mcc": 0.994670718870641,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 5,
+              "recall": 0.025,
+              "recall_low": 0.010724561470787711,
+              "recall_high": 0.05717914415161715
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1017,
+              "recall": 0.9722753346080306,
+              "recall_low": 0.9604662799889796,
+              "recall_high": 0.9806280717684666
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5886,
+              "recall": 0.9957705971916765,
+              "recall_low": 0.9937636695796567,
+              "recall_high": 0.9971335338213606
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45850,
+              "recall": 0.9983886421043463,
+              "recall_low": 0.9979777644527001,
+              "recall_high": 0.9987161450647024
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 0,
+              "recall": 0.0,
+              "recall_low": 0.0,
+              "recall_high": 0.6576280471103807
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 1,
+              "recall": 0.2,
+              "recall_low": 0.03622316096978745,
+              "recall_high": 0.6244717358814613
+            },
+            "port_scan": {
+              "flows": 894,
+              "detected": 780,
+              "recall": 0.87248322147651,
+              "recall_low": 0.8490131690217158,
+              "recall_high": 0.8927657817419823
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.02": {
+          "threshold": 0.0016679618274793029,
+          "true_positives": 53985,
+          "false_positives": 4557,
+          "false_negatives": 19,
+          "true_negatives": 206406,
+          "recall": 0.9996481742093178,
+          "precision": 0.9221584503433432,
+          "f1": 0.9593410694293889,
+          "false_positive_rate": 0.021600944241407263,
+          "false_positives_per_10k_benign": 216.00944241407262,
+          "mcc": 0.9496444047306393,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 195,
+              "recall": 0.975,
+              "recall_low": 0.9428208558483829,
+              "recall_high": 0.9892754385292123
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1046,
+              "recall": 1.0,
+              "recall_low": 0.9963407813140575,
+              "recall_high": 1.0000000000000002
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5906,
+              "recall": 0.9991541194383353,
+              "recall_low": 0.9980212095043173,
+              "recall_high": 0.9996386432971507
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45924,
+              "recall": 1.0,
+              "recall_low": 0.9999163557470551,
+              "recall_high": 0.9999999999999999
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 2,
+              "recall": 1.0,
+              "recall_low": 0.34237195288961925,
+              "recall_high": 1.0
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 5,
+              "recall": 1.0,
+              "recall_low": 0.5655085052479191,
+              "recall_high": 1.0000000000000002
+            },
+            "port_scan": {
+              "flows": 894,
+              "detected": 885,
+              "recall": 0.9899328859060402,
+              "recall_low": 0.9809784026932561,
+              "recall_high": 0.9946948118247613
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        },
+        "fpr_0.06": {
+          "threshold": 0.0005810260190628469,
+          "true_positives": 53997,
+          "false_positives": 13988,
+          "false_negatives": 7,
+          "true_negatives": 196975,
+          "recall": 0.9998703799718539,
+          "precision": 0.794248731337795,
+          "f1": 0.8852765413274968,
+          "false_positive_rate": 0.06630546588738309,
+          "false_positives_per_10k_benign": 663.0546588738309,
+          "mcc": 0.8610746618293106,
+          "families": {
+            "botnet": {
+              "flows": 200,
+              "detected": 198,
+              "recall": 0.99,
+              "recall_low": 0.9642775148038205,
+              "recall_high": 0.9972533993962251
+            },
+            "brute_force": {
+              "flows": 1046,
+              "detected": 1046,
+              "recall": 1.0,
+              "recall_low": 0.9963407813140575,
+              "recall_high": 1.0000000000000002
+            },
+            "ddos": {
+              "flows": 5911,
+              "detected": 5911,
+              "recall": 1.0,
+              "recall_low": 0.9993505151515806,
+              "recall_high": 0.9999999999999999
+            },
+            "dos": {
+              "flows": 45924,
+              "detected": 45924,
+              "recall": 1.0,
+              "recall_low": 0.9999163557470551,
+              "recall_high": 0.9999999999999999
+            },
+            "heartbleed": {
+              "flows": 2,
+              "detected": 2,
+              "recall": 1.0,
+              "recall_low": 0.34237195288961925,
+              "recall_high": 1.0
+            },
+            "infiltration": {
+              "flows": 5,
+              "detected": 5,
+              "recall": 1.0,
+              "recall_low": 0.5655085052479191,
+              "recall_high": 1.0000000000000002
+            },
+            "port_scan": {
+              "flows": 894,
+              "detected": 889,
+              "recall": 0.9944071588366891,
+              "recall_low": 0.9869746600576466,
+              "recall_high": 0.9976088121272022
+            },
+            "web_attack": {
+              "flows": 22,
+              "detected": 22,
+              "recall": 1.0,
+              "recall_low": 0.8513404742740388,
+              "recall_high": 1.0
+            }
+          }
+        }
+      }
+    },
+    "by_day": {
+      "monday": {
+        "flows": 55822,
+        "attacks": 0,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.010981333524416896,
+            "recall": null
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0003582816810576475,
+            "recall": null
+          },
+          "fpr_0.0001": {
+            "false_positive_rate": 3.582816810576475e-05,
+            "recall": null
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.03129590484038551,
+            "recall": null
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.08745655834617176,
+            "recall": null
+          }
+        }
+      },
+      "tuesday": {
+        "flows": 44797,
+        "attacks": 1046,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.009211218029302188,
+            "recall": 0.9961759082217974
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0006399853717629311,
+            "recall": 0.9760994263862333
+          },
+          "fpr_0.0001": {
+            "false_positive_rate": 0.0001371397225206281,
+            "recall": 0.9722753346080306
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.019702406802130236,
+            "recall": 1.0
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.05641013919681836,
+            "recall": 1.0
+          }
+        }
+      },
+      "wednesday": {
+        "flows": 90442,
+        "attacks": 45926,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.006963788300835654,
+            "recall": 0.9999782258415713
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.00047174049779854436,
+            "recall": 0.9999346775247137
+          },
+          "fpr_0.0001": {
+            "false_positive_rate": 8.985533291400844e-05,
+            "recall": 0.998345163959413
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.015792074759636985,
+            "recall": 1.0
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.05036391409830174,
+            "recall": 1.0
+          }
+        }
+      },
+      "thursday": {
+        "flows": 59737,
+        "attacks": 10563,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.008622442754301053,
+            "recall": 0.9992426394016851
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.0010574693943954123,
+            "recall": 0.9980119284294234
+          },
+          "fpr_0.0001": {
+            "false_positive_rate": 0.00032537519827551144,
+            "recall": 0.9944144655874279
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.01897344124944076,
+            "recall": 0.9992426394016851
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.06082482612762842,
+            "recall": 0.9996213197008426
+          }
+        }
+      },
+      "friday": {
+        "flows": 61618,
+        "attacks": 15305,
+        "operating_points": {
+          "fpr_0.01": {
+            "false_positive_rate": 0.020555783473322826,
+            "recall": 0.9980398562561255
+          },
+          "fpr_0.001": {
+            "false_positive_rate": 0.00043184419061602575,
+            "recall": 0.9973211368833714
+          },
+          "fpr_0.0001": {
+            "false_positive_rate": 2.1592209530801288e-05,
+            "recall": 0.9807905913100294
+          },
+          "fpr_0.02": {
+            "false_positive_rate": 0.03243149871526353,
+            "recall": 0.999281280627246
+          },
+          "fpr_0.06": {
+            "false_positive_rate": 0.07693304255824499,
+            "recall": 0.9998039856256126
+          }
+        }
+      }
+    }
+  },
+  "defence": {
+    "name": "jitter",
+    "flows_per_family_cap": 20000,
+    "source_flows": {
+      "dos": 20000,
+      "port_scan": 20000,
+      "ddos": 20000,
+      "brute_force": 4949,
+      "botnet": 381,
+      "web_attack": 67,
+      "infiltration": 26,
+      "heartbleed": 6
+    },
+    "unreachable": 52,
+    "added": 65377,
+    "features_changed": 36,
+    "preparation_seconds": 2.949393599999894
+  },
+  "source_sha256": "97fdb91d339e2d8cf5627f981b831e5e7e400b981c58181c451a38fd03c48883",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "libraries": {
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "xgboost-cpu": "3.2.0",
+      "torch": "2.15.0"
+    },
+    "git": {
+      "commit": "44ae7cdf694454ee01d3607c54d0d929689788fc",
+      "dirty": false
+    }
+  }
+}
