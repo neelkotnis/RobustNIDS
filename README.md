@@ -9,9 +9,9 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25427370.svg)](https://doi.org/10.5281/zenodo.25427370)
 
 Machine-learning intrusion detectors often report near-perfect scores on benchmark
-datasets. RobustNIDS measures how much of that performance survives once evaluation
-leakage is removed, when the detector meets later traffic or attack families it never
-saw in training, and when an attacker makes constrained changes to flow statistics. It
+datasets. RobustNIDS measures how much of that performance survives when duplicate flows and
+adjacency in time are controlled, when the detector meets attack families it never saw
+in training, and when an attacker makes constrained changes to flow statistics. It
 then measures whether defensive techniques improve robustness, and what they cost in
 false alarms and inference time.
 
@@ -23,7 +23,7 @@ a fresh clone, 126 of 129 sampled runs reproduce their committed records exactly
 the other three differ only in the sixth decimal place of one ranking metric
 ([docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)).
 
-![Recall of four detectors on CIC-IDS2017: 0.97 to 1.00 on the benchmark split, 0.18 to 0.66 on attack families never seen in training, 0.00 to 0.14 on later days, and 0.49 to 1.00 under constrained evasion](docs/images/headline.png)
+![Recall of four detectors on CIC-IDS2017: 0.97 to 1.00 on the benchmark split, 0.18 to 0.66 on attack families never seen in training, 0.00 to 0.14 on the day-forward split, whose test days hold only unseen families, and 0.49 to 1.00 under constrained evasion](docs/images/headline.png)
 
 ## Try it in two minutes
 
@@ -52,11 +52,12 @@ Details, ranges and caveats are in [docs/RESULTS.md](docs/RESULTS.md).
 
 | Finding | CIC-IDS2017 | UNSW-NB15 |
 |---|---|---|
-| Leakage-controlled splits change the headline result | Barely: tree ensembles detect essentially every test attack in random, duplicate-free and time-block splits | Barely: 0.997 to 0.988 |
+| Controlling duplicates and adjacency in time changes the headline result | Barely: tree ensembles detect essentially every test attack in random, duplicate-free and time-block splits | Barely: 0.997 to 0.988 |
 | Mean recall on attack families held out of training | 0.18–0.66 by model; port scans under 1% for three of four models | 0.87–0.95 by model, but the largest family is caught through attacker TTL values |
-| Training on earlier traffic, testing on later | Recall falls to at most 0.19: the later days bring new attack families | Recall stays at 1.00, but false alarms rise 3 to 21 times: normal traffic changes |
-| Evasion by slowing flows (up to 10×) and padding packets (up to 1 KB) | Logistic regression falls from 0.97 to 0.49 and the MLP misses most botnet flows; tree ensembles keep at least 0.999 | Not replicated: the published features do not allow exact recomputation |
-| Defences | Augmentation with randomly perturbed attacks closes the evasion gap at almost no cost; adversarial training is needed only for logistic regression; no defence helps on later traffic | Not evaluated |
+| Training on earlier traffic, testing on later | Recall falls to at most 0.19, but every later attack belongs to an unseen family, so this is a zero-day test rather than a test of time | Recall stays at 1.00, but false alarms rise 3 to 21 times on the second capture run |
+| Evasion by slowing flows (up to 10×) and padding packets (up to 1 KB) | Logistic regression falls from 0.97 to 0.49 and the MLP misses most botnet flows; within this budget, tree ensembles keep at least 0.999 | Not replicated: the published features do not allow exact recomputation |
+| Defences | Augmentation with randomly perturbed attacks closes the evasion gap within the budget it was trained on, at almost no cost; adversarial training is needed only for logistic regression; no defence helps on the day-forward split | Not evaluated |
+| A 0.01% false-positive rate (about 32 false alarms a day) | Tree ensembles and the MLP keep 0.97–0.99 on the time-block split; mean recall on held-out families falls to 0.04–0.17, and to zero on the day-forward split | Not evaluated |
 
 - **Removing leakage changes little while attack families overlap.** In a random split of CIC-IDS2017, 45% of test attacks have an exact copy
   in training (81% on UNSW-NB15), yet removing those copies barely changes recall:
@@ -71,9 +72,12 @@ Details, ranges and caveats are in [docs/RESULTS.md](docs/RESULTS.md).
   [E08](docs/RESULTS.md#e08-unseen-families-and-a-later-run-on-unsw-nb15-rq2)).
 - **Robustness to evasion and robustness to novelty are different properties.**
   Keeping only the features the attacker cannot change makes every model immune to the
-  attack but worse at new families; perturbation augmentation improves both for the
-  random forest (held-out recall 0.66 to 0.81) but not for XGBoost or the MLP
-  ([E04](docs/RESULTS.md#e04-constrained-evasion-by-slowing-and-padding-rq3)–[E06](docs/RESULTS.md#rq4-and-rq5-the-defences-on-every-axis)).
+  attack but worse at new families. Perturbation augmentation closes the evasion gap;
+  its apparent gain on new families for the random forest (held-out recall 0.66 to
+  0.81) is matched by randomly jittered copies of the same attacks (0.78), so it is
+  not evidence for the threat model
+  ([E04](docs/RESULTS.md#e04-constrained-evasion-by-slowing-and-padding-rq3)–[E06](docs/RESULTS.md#rq4-and-rq5-the-defences-on-every-axis),
+  [E10](docs/RESULTS.md#e10-augmentation-against-two-controls)).
 
 ## Research questions
 

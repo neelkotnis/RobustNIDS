@@ -150,6 +150,11 @@ chosen by the same draw, in the same number:
 If a control matches augmentation, augmentation's effect is not evidence for the threat
 model's perturbations.
 
+Result: on unseen families, jittered copies raise the random forest's mean recall to
+0.78 against augmentation's 0.81, so that gain is not attributed to the perturbations.
+Augmentation's effect on evasion, the purpose it was designed for, is unaffected
+([RESULTS.md, E10](RESULTS.md#e10-augmentation-against-two-controls)).
+
 ## 8. Out of scope
 
 - Defences against attackers outside the threat model (adding packets, changing flags).

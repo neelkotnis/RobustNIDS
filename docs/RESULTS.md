@@ -12,7 +12,8 @@ Contents: [E01](#e01-baseline-detection-on-the-time-block-split) baseline models
 families · [RQ4 and RQ5](#rq4-and-rq5-the-defences-on-every-axis) all defences compared ·
 [E07](#e07-evaluation-protocols-on-unsw-nb15-rq1) and
 [E08](#e08-unseen-families-and-a-later-run-on-unsw-nb15-rq2) UNSW-NB15 ·
-[comparison](#unsw-nb15-against-cic-ids2017) of the two datasets
+[comparison](#unsw-nb15-against-cic-ids2017) of the two datasets ·
+[E10–E12](#e10e12-controls-for-the-first-version-of-the-paper-rq2-rq4-rq5) controls
 
 ## E01: baseline detection on the time-block split
 
@@ -409,8 +410,9 @@ What this shows:
    (95% Wilson intervals 0.18–0.34 without a defence and 0.78–0.91 at worst with
    one, on 104 flows); botnet becomes more consistent under adversarial training
    (0.85–0.97). Its mean over the 18 runs rises from 0.66 to 0.81–0.82, with at most
-   one run worse. A plausible reading is that slowed and padded copies of the known
-   attacks cover some of the space where new families fall; we have not tested this.
+   one run worse. E10 tested whether the perturbations are the cause: randomly
+   jittered copies of the same attacks reach 0.78, so this gain is not evidence for
+   the threat model (see [E10](#e10-augmentation-against-two-controls)).
 3. **The same defences do not help XGBoost or the MLP on unseen families.** XGBoost
    loses more runs than it gains (held-out brute force falls to 0.11–0.38 under
    adversarial training, from 0.16–0.57); the MLP gains on DoS and web attacks but
@@ -478,9 +480,10 @@ defence.
 The answer to RQ4 and RQ5 in one line per defence:
 
 - **D2, perturbation augmentation, is the best default.** It removes the evasion gap
-  for the trees and the MLP, raises the random forest's mean recall on unseen
-  families from 0.66 to 0.81 (adversarial training: 0.82), and costs 5–14% more
-  training time and nothing at prediction.
+  for the trees and the MLP and costs 5–14% more training time and nothing at
+  prediction. It also raises the random forest's mean recall on unseen families from
+  0.66 to 0.81 (adversarial training: 0.82), but randomly jittered copies of the same
+  attacks reach 0.78 (E10), so that gain is not attributed to the perturbations.
 - **D1, adversarial training, is needed only for the linear model** (0.956 under
   attack against 0.811 with augmentation), at about 2.2–2.4 times the training time;
   for the other models it matches augmentation.
@@ -492,6 +495,148 @@ The answer to RQ4 and RQ5 in one line per defence:
   measure that helps XGBoost on unseen families; calibration added nothing.
 - **No defence helps on later days.** Temporal shift remains the largest unsolved
   problem in these results.
+
+## E10–E12: controls for the first version of the paper (RQ2, RQ4, RQ5)
+
+Source: `reports/experiments/E10a/`, `E10b/`, `E11/` and `E12/` (commit `44ae7cd`; the
+time-block, six leave-one-family-out and day-forward splits; seeds 42, 43 and 44; 384
+runs). Decision 0012 fixed the questions and how the answers would be read before any
+run: whether augmentation's gain on unseen families comes from its perturbations, how
+much detection survives at a 0.01% false-positive rate, and whether Attempted flows
+change the results.
+
+### E10: augmentation against two controls
+
+Both controls add exactly the training attacks that augmentation (D2) would perturb,
+drawn with the same seed. E10a adds them unchanged; E10b changes each feature by D2's
+amount with a random sign, which keeps the size of the change but not its physical
+meaning. Recall of the held-out family at a 1% false-positive rate, seeds 42 / 43 / 44,
+for the random forest (the undefended column is E11, identical to E03):
+
+| Held-out family | None | Duplicates (E10a) | Jittered copies (E10b) | D2 augmentation |
+|---|---|---|---|---|
+| DDoS | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| DoS | 0.99 / 1.00 / 0.99 | 0.99 / 1.00 / 0.97 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| Brute force | 0.59 / 0.58 / 0.58 | 0.57 / 0.57 / 0.57 | 0.57 / 0.58 / 0.58 | 0.86 / 0.58 / 0.99 |
+| Botnet | 0.43 / 0.74 / 0.98 | 0.96 / 0.85 / 0.90 | 0.23 / 0.95 / 0.21 | 0.94 / 0.96 / 0.19 |
+| Web attack | 0.25 / 0.55 / 0.44 | 0.88 / 0.95 / 0.43 | 0.88 / 0.94 / 0.26 | 0.87 / 0.99 / 0.97 |
+| Port scan | 0.35 / 0.35 / 0.02 | 0.40 / 0.35 / 0.01 | 0.99 / 0.99 / 0.89 | 0.36 / 0.76 / 0.09 |
+
+Across all six held-out families and three seeds (18 runs per model), the number of
+runs in which each change raised (+) or lowered (−) recall by at least 0.10 against the
+undefended model with the same seed, and the mean recall over the 18 runs:
+
+| Model | None | Duplicates (E10a) | Jittered copies (E10b) | D2 augmentation |
+|---|---|---|---|---|
+| Logistic regression | 0.18 | +0 / −0, 0.18 | +0 / −1, 0.15 | +3 / −1, 0.26 |
+| Random forest | 0.66 | +4 / −0, 0.75 | +6 / −3, 0.78 | +8 / −1, 0.81 |
+| XGBoost | 0.56 | +0 / −3, 0.49 | +1 / −3, 0.52 | +2 / −4, 0.50 |
+| MLP | 0.35 | +2 / −3, 0.36 | +6 / −1, 0.47 | +4 / −4, 0.39 |
+
+What this shows:
+
+1. **The pre-registered reading: augmentation's gain on unseen families is not
+   evidence for the threat model.** Jittered copies raise the random forest's mean
+   held-out recall to 0.781, within 0.05 of augmentation's 0.809, so under decision
+   0012 the gain is attributed to more attack flows or generic change rather than to
+   physically meaningful perturbations. Unchanged duplicates alone give 0.746, more
+   than half of the gain. E06's reading that perturbed copies "cover some of the space
+   where new families fall" is withdrawn.
+2. **One family responds only to augmentation (exploratory).** Held-out brute force
+   rises to 0.86 and 0.99 under augmentation in two of three seeds and stays at
+   0.57–0.59 under both controls, as without a defence.
+3. **Random jitter, not augmentation, finds port scans (exploratory).** The random
+   forest detects 0.89–0.99 of held-out port scans with jittered copies in every
+   seed, against 0.02–0.35 without a defence and 0.09–0.76 with augmentation. XGBoost
+   and the MLP stay at or below 0.004 under jitter. Random variation of the known
+   attacks evidently widens the region the forest accepts as malicious in a direction
+   the physical perturbations do not.
+4. **On the day-forward split, jitter helps and augmentation hurts the random forest**:
+   0.19–0.35 with jittered copies, 0.11–0.19 without a defence, 0.01–0.12 with
+   augmentation. No control changes the picture for the other models.
+5. **The controls do not help XGBoost or logistic regression**; jitter helps the MLP
+   more than augmentation does (0.47 against 0.39).
+6. **Three seeds cannot rank the changes that do help.** E12 below shows that removing
+   0.6% of the training rows moves the random forest's mean by 0.11, and single runs by
+   up to 0.84. Duplicates, jitter and augmentation (0.75–0.81) are within that range of
+   each other; only the port-scan and brute-force patterns, consistent across seeds,
+   are larger than it.
+
+### E11: a 0.01% false-positive rate
+
+E11 reruns E02's time-block and day-forward runs and E03's leave-one-family-out runs
+with a third threshold. At 1% and 0.1% it reproduces them: all 1,536 confusion counts
+in the 96 runs are identical. The only differences are random-forest ROC-AUC or PR-AUC
+from the fourth significant digit onwards in 17 records and one threshold in the
+seventeenth significant digit, the summation-order rounding described under E06.
+
+Recall at three false-positive rates, mean over seeds (the held-out column is also a
+mean over the six families):
+
+| Model | Time-block 1% / 0.1% / 0.01% | Held-out families 1% / 0.1% / 0.01% | Day-forward 1% / 0.1% / 0.01% |
+|---|---|---|---|
+| Logistic regression | 0.965 / 0.916 / 0.186 | 0.176 / 0.164 / 0.039 | 0.002 / 0.000 / 0.000 |
+| Random forest | 1.000 / 0.997 / 0.967 | 0.658 / 0.316 / 0.160 | 0.137 / 0.053 / 0.000 |
+| XGBoost | 1.000 / 0.999 / 0.992 | 0.562 / 0.335 / 0.171 | 0.058 / 0.046 / 0.000 |
+| MLP | 0.998 / 0.994 / 0.980 | 0.350 / 0.186 / 0.056 | 0.000 / 0.000 / 0.000 |
+
+What this shows:
+
+1. **On the benchmark split, the nonlinear models keep almost all their detection at
+   0.01%** (0.967–0.992), about 32 false alarms in a capture day of roughly 320,000
+   benign flows. Logistic regression falls to 0.186.
+2. **Unseen families collapse further.** At 0.01% the only held-out family still
+   detected is DDoS (random forest 0.876, XGBoost 0.986, MLP 0.331, logistic
+   regression 0.227); every other held-out family is at or below 0.072 for every
+   model. On the day-forward split every model detects nothing.
+3. **The threshold rests on very few benign flows and transfers imperfectly.** Across
+   the 96 runs the realised test false-positive rate at the 0.01% threshold has a
+   median of 1.16 per 10,000 benign flows, and all but one run lie between 0.04 and
+   2.8. The exception is logistic regression on the day-forward split, seed 43, at
+   19.3 per 10,000: nineteen times the target, because its validation and test days
+   differ.
+
+### E12: Attempted flows excluded
+
+E12 repeats E11 with the 11,979 Attempted flows (an attack tool connected but no
+effective payload was seen; decision 0004 counts them as benign) removed from every
+partition: 14 to 9,727 flows from training, up to 2,736 from validation and 1,269 to
+11,940 from test, depending on the split.
+
+- **Thresholds and false alarms change little.** At 1% the threshold falls in 62 of
+  96 runs, rises in 15 and is unchanged in 19; test false positives per 10,000 benign
+  flows fall by a median of 5.4, since Attempted flows look like attacks but counted
+  as benign. At 0.1% and 0.01% the median change is under 0.4 per 10,000.
+- **Time-block and day-forward recall do not change** by more than 0.015 for any
+  model.
+- **Excluding them lets the random forest detect unseen web attacks.** Its held-out
+  web-attack recall rises from 0.25 / 0.55 / 0.44 to 0.94 / 0.96 / 0.96. Thursday
+  holds about 1,950 Attempted web-attack flows against 104 effective ones; counted as
+  benign training traffic, they teach the forest that web-attack-shaped flows are
+  normal. XGBoost (0.12 / 0.43 / 0.77 to 0.08 / 0.15 / 0.76) and the MLP show no
+  consistent change.
+- **Botnet and port scans move without a consistent direction.** The random forest's
+  held-out botnet recall goes from 0.43 / 0.74 / 0.98 to 0.85 / 0.92 / 0.14, despite
+  4,067 Attempted botnet flows. Port scans have no Attempted flows, yet its recall
+  moves from 0.35 / 0.35 / 0.02 to 0.36 / 0.56 / 0.35; XGBoost and the MLP stay below
+  0.01.
+- **Mean held-out recall:** random forest 0.658 to 0.765, MLP 0.350 to 0.389, logistic
+  regression 0.176 to 0.180, XGBoost 0.562 to 0.545.
+
+Decision 0004 stays the default, so E01–E12 remain comparable. The labelling of
+Attempted flows is a choice that decides whether one model detects one unseen family,
+and it is reported as such.
+
+Caveats specific to these experiments:
+
+- The controls were compared with augmentation's existing runs (E06c), not rerun with
+  it; the shared seed fixes the same flows, and E11 confirms that the undefended runs
+  reproduce exactly.
+- Jittered flows are not valid attacks; they test only whether the size of a change,
+  rather than its meaning, matters.
+- At 0.01% each threshold rests on a few dozen benign validation flows or fewer
+  (about 23 in seed 42's time-block split, 14 in its day-forward split), so recall at
+  that rate is a coarse estimate; the realised rate is reported with every run.
 
 ## E07: evaluation protocols on UNSW-NB15 (RQ1)
 
@@ -629,7 +774,7 @@ under E06, against a planned tolerance of 1e-6
 ([REPRODUCIBILITY.md](REPRODUCIBILITY.md), section 7;
 [report](../reports/reproduction/report.md)).
 
-## Limitations of E01–E08
+## Limitations of E01–E12
 
 - Two datasets, both generated in testbeds in 2015 and 2017; neither is recent
   production traffic.
@@ -638,6 +783,8 @@ under E06, against a planned tolerance of 1e-6
   replicated on UNSW-NB15.
 - Default hyperparameters, never tuned for any split (decisions 0006 and 0008).
 - Three seeds, each changing both the split and the model, so their effects cannot
-  be separated.
+  be separated. E12 shows that held-out recall for the small families moves by up to
+  0.84 in a single run when 0.6% of the training rows change, so differences of less
+  than about 0.1 in mean held-out recall cannot be ranked.
 - One attack, the grid search within the threat model; robustness to other
   perturbations is not claimed.
